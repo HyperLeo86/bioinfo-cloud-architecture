@@ -1,0 +1,749 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="用于产品设计讨论的生信云平台架构概念图。">
+<title>生信云平台 · 系统架构总览</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #edf2f7;
+  --paper: #fff;
+  --ink: #15263b;
+  --muted: #4e6075;
+  --line: #d8e2ee;
+  --blue: #2157a3;
+  --blue-bg: #edf5ff;
+  --blue-line: #b9d2f2;
+  --green: #176950;
+  --green-bg: #eaf7f0;
+  --green-line: #b9e0cc;
+  --orange: #975019;
+  --orange-bg: #fff2e4;
+  --orange-line: #edcfab;
+  --purple: #6443a1;
+  --purple-bg: #f4efff;
+  --purple-line: #d9caef;
+  --gray: #45586e;
+  --gray-bg: #f0f3f7;
+  --gray-line: #d6dfe9;
+  --shadow: 0 3px 8px #1e3a5e08, 0 18px 38px #1e3a5e06;
+  --font: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 78px; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.65 var(--font); }
+a { color: inherit; text-decoration: none; }
+a:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; border-radius: 3px; }
+h1, h2, h3, h4, p, ul, ol, figure, dl, dd { margin: 0; }
+h1, h2, h3, h4 { line-height: 1.35; }
+h2 { font-size: 29px; letter-spacing: -.035em; }
+h3 { font-size: 20px; }
+h4 { font-size: 16px; }
+code, .mono { font: .91em/1.5 var(--mono); font-variant-numeric: tabular-nums; }
+code { overflow-wrap: anywhere; }
+small, .small { font-size: 14px; }
+.muted { color: var(--muted); }
+.shell { width: min(100% - 80px, 1320px); margin-inline: auto; }
+.topbar { position: sticky; top: 0; z-index: 10; background: #f8fafd; border-bottom: 1px solid var(--line); }
+.topbar-inner { min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.brand { display: inline-flex; align-items: center; gap: 11px; white-space: nowrap; font-size: 15px; font-weight: 720; }
+.brand-mark { display: grid; place-items: center; width: 33px; height: 33px; border-radius: 9px; background: #214472; box-shadow: inset 0 0 0 1px #ffffff24; }
+.brand-mark i { display: block; width: 6px; height: 6px; background: white; border-radius: 1px; transform: translate(-4px, -4px); box-shadow: 8px 0 #bcd5ff, 0 8px #bcd5ff, 8px 8px #fff; }
+nav { display: flex; align-items: center; gap: 27px; color: var(--muted); font-size: 14px; }
+nav a { padding-block: 8px; }
+nav a:hover, .xref:hover { color: var(--blue); text-decoration: underline; text-underline-offset: 4px; }
+main { padding-block: 36px 44px; }
+.hero { padding: 8px 0 24px; }
+.title-line { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+h1 { font-size: clamp(30px, 3.05vw, 46px); letter-spacing: -.05em; font-weight: 760; }
+.stage { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; border: 1px solid #c8d7e8; padding: 5px 12px; font-size: 14px; font-weight: 650; color: #3b5573; border-radius: 999px; background: #f7faff; }
+.stage::before { content: ""; width: 7px; height: 7px; border: 1.5px solid currentColor; border-radius: 50%; }
+.subtitle { font-size: 20px; color: #344d68; margin-top: 9px; }
+.hero-caption { margin-top: 7px; color: var(--muted); }
+.legend { margin-top: 21px; display: flex; flex-wrap: wrap; gap: 9px 19px; align-items: center; padding: 11px 15px; border: 1px solid var(--line); border-radius: 10px; background: #f8fafd; font-size: 14px; }
+.legend strong { margin-right: 3px; }
+.legend span.item { white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; }
+.blue { --tone: var(--blue); --tint: var(--blue-bg); --edge: var(--blue-line); }
+.green { --tone: var(--green); --tint: var(--green-bg); --edge: var(--green-line); }
+.orange { --tone: var(--orange); --tint: var(--orange-bg); --edge: var(--orange-line); }
+.purple { --tone: var(--purple); --tint: var(--purple-bg); --edge: var(--purple-line); }
+.gray { --tone: var(--gray); --tint: var(--gray-bg); --edge: var(--gray-line); }
+.swatch { width: 11px; height: 11px; border: 1px solid var(--tone); background: var(--tint); border-radius: 3px; }
+.wire { position: relative; display: block; width: 100%; min-width: 18px; height: 0; border-top: 1.5px solid currentColor; color: #5c718a; }
+.wire::after { content: ""; position: absolute; width: 6px; height: 6px; top: -4px; right: 0; border-top: 1.5px solid; border-right: 1.5px solid; transform: rotate(45deg); }
+.dashed { border-top-style: dashed; }
+.legend .wire { width: 24px; }
+.flag { display: inline-block; padding: 2px 8px; background: #fff3da; color: #745014; border: 1px solid #eed7a6; border-radius: 5px; font-size: 13px; font-weight: 650; white-space: nowrap; }
+.section { margin-top: 48px; }
+.section.overview { margin-top: 0; }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px 24px; margin-bottom: 17px; flex-wrap: wrap; }
+.section-head p { color: var(--muted); }
+.panel { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+.map { overflow: hidden; }
+.layer { display: grid; grid-template-columns: 139px minmax(0, 1fr); }
+.layer + .layer { border-top: 1px solid var(--line); }
+.rail { padding: 21px 13px 20px 18px; border-right: 1px solid var(--line); background: var(--tint); color: var(--tone); }
+.rail .mono { display: block; margin-bottom: 5px; font-size: 13px; letter-spacing: .08em; }
+.rail h3 { font-size: 16px; font-weight: 720; }
+.rail p { font-size: 13px; margin-top: 5px; }
+.layer-body { padding: 18px 22px; min-width: 0; }
+.definition-layer .layer-body {
+  padding-bottom: 0;
+  background-color: #f6f9fd;
+  background-image: radial-gradient(#8fa9ca45 .75px, transparent .75px);
+  background-size: 13px 13px;
+}
+.definition-grid { display: grid; grid-template-columns: minmax(0,1fr) 132px minmax(0,1fr) 158px minmax(0,1fr); gap: 0 10px; align-items: center; }
+.map-card { min-width: 0; background: var(--tint); border: 1px solid var(--edge); border-radius: 9px; padding: 10px 13px; }
+.map-card strong { color: var(--tone); font-size: 16px; display: block; }
+.map-card p { color: var(--muted); font-size: 14px; }
+.definition-grid > .map-card { background: #fff; box-shadow: 0 2px 5px #1e3a5e08; border-top: 3px solid #7ba6df; }
+.bridge { display: grid; gap: 7px; text-align: center; color: var(--muted); padding-inline: 1px; font-size: 14px; line-height: 1.4; }
+.ports {
+  grid-column: 2 / 5;
+  position: relative;
+  align-self: start;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 17px 0 9px;
+}
+.ports::before { content: ""; position: absolute; top: 0; left: 50%; height: 12px; border-left: 1.5px dashed var(--purple); }
+.ports::after { content: ""; position: absolute; top: 11px; inset-inline: 25%; height: 6px; border: 1.5px dashed var(--purple); border-bottom: 0; }
+.port { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.port .bridge { display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--purple); font-size: 14px; }
+.port .vertical-wire { min-height: 12px; border-left-style: dashed; }
+.port .map-card { padding: 4px 10px; }
+.port .map-card strong { font-size: 14px; }
+.creation { grid-column: 5; align-self: stretch; display: flex; align-items: center; justify-content: center; gap: 9px; color: var(--blue); font-size: 14px; font-weight: 620; min-height: 55px; }
+.vertical-wire { width: 0; min-height: 29px; height: 100%; border-left: 1.5px solid currentColor; position: relative; }
+.vertical-wire::after { content: ""; position: absolute; width: 6px; height: 6px; bottom: 3px; left: -4px; border-right: 1.5px solid; border-bottom: 1.5px solid; transform: rotate(45deg); }
+.project-layer .layer-body { background: #f5fbf8; padding-block: 10px 13px; }
+.map-project { display: grid; grid-template-columns: minmax(0,1fr) 132px minmax(0,1fr) 158px minmax(0,1fr); gap: 10px; align-items: stretch; }
+.project-summary { grid-column: 1 / 5; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; order: -1; }
+.map-project > .map-card { display: grid; align-content: center; background: #def3e8; text-align: center; }
+.layer-note { margin-top: 8px; font-size: 14px; color: var(--green); }
+.processing-layer .layer-body { background: #fffcf8; display: grid; gap: 8px; }
+.path { display: grid; grid-template-columns: 87px minmax(0, 1fr); align-items: center; gap: 10px; }
+.path-name { font-weight: 700; color: #5f4b3a; font-size: 14px; }
+.track { display: flex; align-items: stretch; gap: 8px; min-width: 0; }
+.step { flex: 1 1 0; min-width: 0; padding: 7px 9px; display: grid; place-content: center; text-align: center; font-size: 14px; line-height: 1.5; font-weight: 640; background: var(--tint); color: var(--tone); border: 1px solid var(--edge); border-radius: 7px; }
+.track > .wire { flex: 0 0 20px; align-self: center; }
+.draw-track { max-width: 790px; }
+.support-layer .layer-body { background: #fafbfd; }
+.mini-support { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 8px; }
+.mini-support .map-card { padding: 8px 10px; }
+.mini-support strong { font-size: 14px; }
+.mini-support p { font-size: 13px; }
+.defs { display: grid; grid-template-columns: 1.05fr 1.03fr .92fr; gap: 15px; align-items: stretch; }
+.detail { min-width: 0; overflow: hidden; border-top: 3px solid var(--edge); }
+.card-head { background: var(--tint); padding: 16px 18px; border-bottom: 1px solid var(--edge); }
+.card-head h3 { color: var(--tone); }
+.card-head p { margin-top: 5px; color: var(--muted); font-size: 14px; }
+.card-body { padding: 17px 18px; }
+.card-body > * + * { margin-top: 14px; }
+.xref { color: var(--blue); text-decoration: underline; text-decoration-color: #90a8c3; text-underline-offset: 3px; }
+.param-list { list-style: none; padding: 0; display: grid; }
+.param-list li + li { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
+.param-title { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.param-title strong { font-size: 16px; }
+.type { font-size: 13px; color: var(--blue); background: var(--blue-bg); padding: 1px 6px; border-radius: 4px; white-space: nowrap; }
+.param-list code { color: var(--blue); }
+.param-list p { color: var(--muted); font-size: 14px; }
+.card-foot { border-top: 1px solid var(--line); padding-top: 12px; color: var(--muted); font-size: 14px; }
+.stack { display: grid; gap: 13px; }
+.stack > div + div { padding-top: 12px; border-top: 1px solid var(--line); }
+.stack h4 { margin-bottom: 5px; }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 14px; }
+.result-list { display: grid; gap: 4px; padding: 0; list-style: none; font-size: 14px; }
+.id { display: inline-block; min-width: 28px; color: var(--tone, var(--blue)); background: #ffffffa0; border: 1px solid var(--edge, var(--blue-line)); border-radius: 4px; padding: 0 4px; text-align: center; }
+.result-list .id { margin-right: 5px; }
+.compact { margin-top: 9px; gap: 5px; }
+.compact > .wire { flex-basis: 15px; min-width: 15px; }
+.compact .step { font-size: 13px; padding-inline: 5px; }
+.display-params { margin-top: 6px; }
+.param-refs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 6px; margin-top: 7px; padding: 0; list-style: none; }
+.param-refs li { padding: 3px 6px; border-radius: 4px; background: var(--blue-bg); color: var(--blue); font-size: 13px; }
+.param-refs a { display: block; }
+.tree, .tree ul { list-style: none; padding: 0; }
+.tree > li + li { margin-top: 9px; }
+.tree ul { border-left: 1px solid var(--edge, var(--blue-line)); margin: 3px 0 0 7px; padding-left: 13px; position: relative; }
+.tree ul li { position: relative; margin-block: 3px; font-size: 14px; }
+.tree ul li::before { content: ""; position: absolute; width: 8px; left: -13px; top: .8em; border-top: 1px solid var(--edge, var(--blue-line)); }
+.tree .folder { color: var(--tone, var(--blue)); font-weight: 700; }
+.tree .id { font-size: 12px; margin-left: 3px; }
+.tree-foot { display: grid; gap: 4px; padding-left: 17px; }
+.project-origin { display: grid; grid-template-columns: 1fr 170px 1fr 1fr; gap: 12px; align-items: stretch; margin-bottom: 13px; }
+.project-origin > .bridge { align-self: center; }
+.project-origin > .map-card { padding: 13px 16px; }
+.project-origin .mono { color: var(--tone); }
+.project-intro { margin-bottom: 13px; color: var(--muted); font-size: 14px; }
+.project-detail { display: grid; grid-template-columns: .85fr 1.15fr; gap: 15px; }
+.project-detail .tree ul { margin-bottom: 2px; }
+.project-detail .tree li { overflow-wrap: anywhere; }
+.project-detail .tree code { color: var(--green); }
+.address { background: var(--green-bg); border: 1px solid var(--green-line); border-radius: 8px; padding: 9px 12px; font-size: 14px; }
+.data-objects { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.data-objects > div { padding: 8px 11px; border: 1px solid var(--green-line); background: var(--green-bg); border-radius: 7px; }
+.data-objects dt { color: var(--green); font-weight: 700; font-size: 15px; }
+.data-objects dd { color: var(--muted); font-size: 14px; }
+.selector { display: grid; grid-template-columns: 1fr minmax(100px,.75fr) 1fr; gap: 10px; align-items: center; }
+.versions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.versions > div { border-radius: 8px; padding: 10px 13px; background: var(--tint); border: 1px solid var(--edge); font-size: 14px; }
+.versions strong { color: var(--tone); margin-right: 6px; }
+.flowboard { overflow: hidden; --lanes: minmax(0,1fr) minmax(0,.65fr) minmax(0,1.45fr); }
+.lane-heads, .lanes { display: grid; grid-template-columns: var(--lanes); }
+.lane-heads > div { background: #eaf0f7; padding: 10px 17px; font-weight: 730; font-size: 15px; }
+.lane-heads > div + div, .lane + .lane { border-left: 1px solid var(--line); }
+.lane-heads > div:nth-child(2) { background: #f0f4f8; }
+.flow-block + .flow-block { border-top: 1px solid var(--line); }
+.flow-heading { background: #fffaf4; border-block: 1px solid #efdfce; padding: 11px 17px; display: flex; align-items: baseline; gap: 10px 16px; flex-wrap: wrap; }
+.flow-heading h3 { font-size: 18px; }
+.flow-heading .letter { display: inline-grid; place-items: center; width: 25px; height: 25px; border-radius: 5px; background: #f5dfc3; color: #73461e; margin-right: 8px; font-family: var(--mono); font-size: 15px; }
+.lane { min-width: 0; padding: 15px 15px 16px; background: #f9fbfd; }
+.lane:nth-child(2) { background: #f2f6fa; }
+.lane:nth-child(3) { background: #fff; }
+.lane .track { gap: 5px; }
+.lane .track > .wire { flex-basis: 14px; min-width: 14px; }
+.lane .step { font-size: 14px; }
+.lane-caption { display: none; color: var(--muted); font-weight: 700; font-size: 13px; margin-bottom: 6px; }
+.lane-info { margin-top: 9px; color: var(--muted); font-size: 14px; }
+.manifest { margin-top: 10px; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 10px 12px; font-size: 14px; }
+.manifest ul { padding-left: 17px; margin: 4px 0 7px; }
+.storage-split { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.storage-split .map-card p { color: var(--gray); }
+.handoff { display: grid; grid-template-columns: 18px minmax(0,1fr) 18px; align-items: center; gap: 6px; }
+.transfer-stack { display: grid; gap: 10px; }
+.transfer-stack > div { display: grid; gap: 5px; text-align: center; }
+.transfer-stack .reverse::after { right: auto; left: 0; transform: rotate(-135deg); }
+.flow-empty { color: var(--muted); font-size: 14px; padding-top: 5px; }
+.analysis { display: grid; gap: 9px; }
+.analysis-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.branch-label { color: var(--muted); font-size: 14px; text-align: center; }
+.branch-join { display: flex; justify-content: center; color: var(--green); }
+.branch-join .vertical-wire { min-height: 13px; }
+.analysis-leg { padding: 8px 10px; border: 1px solid var(--purple-line); border-radius: 8px; background: var(--purple-bg); font-size: 14px; color: var(--purple); }
+.analysis-leg strong { display: block; }
+.joint { padding: 9px 11px; border: 1px solid var(--green-line); background: var(--green-bg); border-radius: 8px; color: var(--green); font-size: 14px; }
+.state-band { border-top: 1px solid var(--line); background: #f8fafd; padding: 12px 17px; display: flex; align-items: center; gap: 9px 15px; flex-wrap: wrap; font-size: 14px; }
+.state-band strong { white-space: nowrap; }
+.states { color: var(--orange); font-weight: 700; }
+.flow-note { padding: 8px 17px 13px; color: var(--muted); font-size: 14px; background: #f8fafd; }
+.support-cards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 13px; }
+.support-card { padding: 15px 17px; border-top: 3px solid var(--gray-line); }
+.support-card h3 { font-size: 18px; color: var(--gray); }
+.support-card dl { display: grid; grid-template-columns: 56px 1fr; gap: 8px 7px; font-size: 14px; margin-top: 11px; }
+.support-card dt { color: var(--gray); font-weight: 700; }
+.support-card dd { color: var(--muted); }
+.support-card .flag { margin: 0 4px 3px 0; }
+.decisions { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; margin-top: 16px; }
+.decision { padding: 15px 18px; border-top: 3px solid var(--edge); }
+.decision h3 { color: var(--tone); }
+.decision p { margin-top: 5px; font-size: 14px; color: var(--muted); }
+.decision ul { padding-left: 18px; margin-top: 8px; font-size: 15px; }
+.decision li + li { margin-top: 3px; }
+footer { border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 14px; color: var(--muted); font-size: 14px; padding: 13px 0 0; margin-top: 26px; }
+@media (max-width: 1200px) {
+  .shell { width: calc(100% - 48px); }
+  .definition-grid, .map-project { grid-template-columns: minmax(0,1fr) 110px minmax(0,1fr) 120px minmax(0,1fr); }
+  .layer { grid-template-columns: 118px minmax(0, 1fr); }
+  .layer-body { padding-inline: 14px; }
+  .rail { padding-left: 13px; }
+}
+@media (max-width: 960px) {
+  .defs { grid-template-columns: 1fr 1fr; }
+  .defs > :last-child { grid-column: 1 / -1; }
+  .template-tree { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; }
+  .template-tree > li + li { margin-top: 0; }
+  .layer { grid-template-columns: 1fr; }
+  .rail { display: flex; align-items: baseline; gap: 8px; padding: 7px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .rail .mono, .rail p { margin: 0; }
+  .support-cards { grid-template-columns: 1fr 1fr; }
+  .project-origin { grid-template-columns: 1fr 110px 1fr 1fr; gap: 7px; }
+  .lane .track { flex-direction: column; }
+  .lane .track > .wire { flex-basis: 12px; width: 0; min-width: 0; border-top: 0; border-left: 1.5px solid; }
+  .lane .track > .wire::after { top: auto; bottom: 1px; right: -4px; transform: rotate(135deg); }
+}
+@media (max-width: 700px) {
+  html { scroll-padding-top: 18px; }
+  .shell { width: calc(100% - 24px); }
+  main { padding-top: 19px; }
+  .topbar { position: static; }
+  .topbar-inner { flex-wrap: wrap; gap: 4px; padding-block: 9px 4px; }
+  nav { gap: 10px 15px; flex-wrap: wrap; }
+  .subtitle { font-size: 17px; }
+  h2 { font-size: 24px; }
+  .section { margin-top: 29px; }
+  .legend { gap: 7px 12px; }
+  .definition-grid, .map-project, .project-summary, .project-origin, .defs, .project-detail, .decisions, .support-cards { grid-template-columns: 1fr; }
+  .definition-grid { gap: 6px; }
+  .definition-grid .bridge, .project-origin .bridge { display: flex; justify-content: center; align-items: center; gap: 7px; }
+  .definition-grid .bridge > .wire, .project-origin .bridge > .wire { width: 18px; }
+  .definition-grid > .bridge > .wire, .project-origin > .bridge > .wire { transform: rotate(90deg); }
+  .ports, .project-summary { grid-column: auto; }
+  .ports { grid-template-columns: 1fr; padding: 4px 0; margin-bottom: 4px; }
+  .ports::before, .ports::after { display: none; }
+  .port { flex-direction: row; justify-content: space-between; }
+  .port .bridge { flex-direction: row; font-size: 13px; }
+  .port .vertical-wire { transform: rotate(-90deg); margin-inline: 6px; }
+  .creation { grid-column: auto; min-height: 35px; }
+  .map-project > .map-card { order: -2; }
+  .path { grid-template-columns: 1fr; }
+  .track { flex-wrap: wrap; }
+  .track .step { flex-basis: 38%; }
+  .mini-support { grid-template-columns: 1fr 1fr; }
+  .data-objects, .versions, .selector { grid-template-columns: 1fr; }
+  .selector .bridge { max-width: 170px; width: 100%; margin: auto; }
+  .lane-heads { display: none; }
+  .lanes { grid-template-columns: 1fr; }
+  .lane + .lane { border-left: 0; border-top: 1px solid var(--line); }
+  .lane-caption { display: block; }
+}
+@media print {
+  .topbar { position: static; }
+  .shell { width: 100%; }
+  main { padding-top: 12px; }
+  .panel, .flow-block { break-inside: avoid; }
+  body { background: white; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="shell topbar-inner">
+    <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"><i></i></span>生信云平台</a>
+    <nav aria-label="页面章节">
+      <a href="#overview">关系总图</a>
+      <a href="#definitions">定义示例</a>
+      <a href="#projects">项目实例</a>
+      <a href="#flows">数据流</a>
+      <a href="#support">支撑与待确认</a>
+    </nav>
+  </div>
+</header>
+<main id="top" class="shell">
+  <section class="hero" aria-labelledby="page-title">
+    <div class="title-line">
+      <h1 id="page-title">生信云平台 · 系统架构总览</h1>
+      <span class="stage">概念设计 · 待评审</span>
+    </div>
+    <p class="subtitle">从参数定义到流程组合，从本地结果到云端展示。</p>
+    <p class="hero-caption">模板规定结构，项目承载数据，脚本执行处理，基础设施负责存储与任务流转。</p>
+    <div class="legend" aria-label="阅读图例">
+      <strong>图例</strong>
+      <span class="item blue"><i class="swatch" aria-hidden="true"></i>结构定义</span>
+      <span class="item green"><i class="swatch" aria-hidden="true"></i>实际数据</span>
+      <span class="item orange"><i class="swatch" aria-hidden="true"></i>处理动作</span>
+      <span class="item purple"><i class="swatch" aria-hidden="true"></i>脚本或执行入口</span>
+      <span class="item gray"><i class="swatch" aria-hidden="true"></i>支撑设施</span>
+      <span class="item"><i class="wire" aria-hidden="true"></i>创建、上传、处理与产出</span>
+      <span class="item"><i class="wire dashed" aria-hidden="true"></i>配置引用与读取</span>
+      <span class="item"><span class="flag">待确认</span>尚未确定的规则或接口</span>
+    </div>
+  </section>
+
+  <section id="overview" class="section overview" aria-labelledby="overview-title">
+    <div class="section-head">
+      <h2 id="overview-title">系统整体关系总图</h2>
+      <p>从上往下看定义、实例、流转和支撑。</p>
+    </div>
+    <div class="panel map">
+      <div class="layer definition-layer">
+        <div class="rail blue"><span class="mono">01</span><h3>定义与配置</h3><p>规则、引用与组合</p></div>
+        <div class="layer-body">
+          <div class="definition-grid">
+            <a class="map-card blue" href="#parameter-library"><strong>参数库</strong><p>规定可填写或选择的参数</p></a>
+            <div class="bridge"><span>节点选用参数</span><i class="wire dashed" aria-hidden="true"></i></div>
+            <a class="map-card blue" href="#node-library"><strong>节点库</strong><p>定义结果项、脚本和参数</p></a>
+            <div class="bridge"><span>流程引用节点并排列</span><i class="wire dashed" aria-hidden="true"></i></div>
+            <a class="map-card blue" href="#template-library"><strong>云流程模板库</strong><p>把节点编排为两级目录</p></a>
+            <div class="ports" aria-label="节点库的执行能力绑定">
+              <div class="port"><div class="bridge"><span>结果项绑定绘图脚本</span><i class="vertical-wire" aria-hidden="true"></i></div><a class="map-card purple" href="#flow-b"><strong>绘图脚本</strong></a></div>
+              <div class="port"><div class="bridge"><span>重分析配置绑定执行入口</span><i class="vertical-wire" aria-hidden="true"></i></div><a class="map-card purple" href="#flow-c"><strong>重分析执行入口</strong></a></div>
+            </div>
+            <div class="creation"><i class="vertical-wire" aria-hidden="true"></i><span>按指定版本创建项目</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="layer project-layer">
+        <div class="rail green"><span class="mono">02</span><h3>项目实例</h3><p>项目的实际数据</p></div>
+        <div class="layer-body">
+          <div class="map-project">
+            <a class="map-card green" href="#projects"><strong>项目实例</strong><p>包含项目数据与项目结果</p></a>
+            <div class="project-summary">
+              <div class="map-card green"><strong>项目数据</strong><p>样本、分组方案、比较方案、基因／蛋白集</p></div>
+              <div class="map-card green"><strong>项目结果</strong><p>目录、项目节点、结果批次、表格和图片</p></div>
+            </div>
+          </div>
+          <p class="layer-note">同一套流程模板可以创建多个项目，各项目保存自己的实际数据。</p>
+        </div>
+      </div>
+      <div class="layer processing-layer">
+        <div class="rail orange"><span class="mono">03</span><h3>处理与流转</h3><p>上传、绘图与重分析</p></div>
+        <div class="layer-body">
+          <div class="path">
+            <a class="xref path-name" href="#flow-a"><span class="mono">A</span> 结果上传</a>
+            <div class="track" aria-label="本地服务器、上传结果包、云端接收与归档、项目结果展示">
+              <span class="step gray">本地服务器</span><i class="wire" aria-hidden="true"></i><span class="step orange">上传结果包</span><i class="wire" aria-hidden="true"></i><span class="step orange">云端接收与归档</span><i class="wire" aria-hidden="true"></i><span class="step green">项目结果展示</span>
+            </div>
+          </div>
+          <div class="path">
+            <a class="xref path-name" href="#flow-b"><span class="mono">B</span> 重新绘图</a>
+            <div class="track draw-track" aria-label="项目结果中的表格、绘图脚本、渲染图片">
+              <span class="step green">项目结果中的表格</span><i class="wire" aria-hidden="true"></i><span class="step purple">绘图脚本</span><i class="wire" aria-hidden="true"></i><span class="step green">渲染图片</span>
+            </div>
+          </div>
+          <div class="path">
+            <a class="xref path-name" href="#flow-c"><span class="mono">C</span> 重分析</a>
+            <div class="track" aria-label="用户提交参数、重分析执行、新结果回传、项目结果更新">
+              <span class="step orange">用户提交参数</span><i class="wire" aria-hidden="true"></i><span class="step purple">重分析执行（云端／本地）</span><i class="wire" aria-hidden="true"></i><span class="step orange">新结果回传</span><i class="wire" aria-hidden="true"></i><span class="step green">项目结果更新</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="layer support-layer">
+        <div class="rail gray"><span class="mono">04</span><h3>系统支撑</h3><p>存储与任务流转</p></div>
+        <div class="layer-body mini-support">
+          <a class="map-card gray" href="#database"><strong>配置与业务数据库</strong><p>定义、项目与结果归属</p></a>
+          <a class="map-card gray" href="#storage"><strong>文件存储</strong><p>上传与生成的实际文件</p></a>
+          <a class="map-card gray" href="#registry"><strong>脚本与执行入口登记</strong><p>绘图与重分析入口</p></a>
+          <a class="map-card gray" href="#queue"><strong>任务队列</strong><p>异步任务等待调度</p></a>
+          <a class="map-card gray" href="#status"><strong>状态管理</strong><p>执行进度和结果到达</p></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="definitions" class="section" aria-labelledby="definitions-title">
+    <div class="section-head">
+      <h2 id="definitions-title">结构定义示例</h2>
+      <p>以 GO 富集结果展示为例，沿参数、节点和流程追踪配置。</p>
+    </div>
+    <div class="defs">
+      <article id="parameter-library" class="panel detail blue">
+        <div class="card-head"><h3>参数库</h3><p>保存填写规则。每次填写的值随项目或任务保存。</p></div>
+        <div class="card-body">
+          <ul class="param-list">
+            <li id="param-pvalue">
+              <div class="param-title"><strong>Pvalue 阈值</strong><span class="type">小数</span></div>
+              <code>p_value_cutoff</code>
+              <p>示例值 <code>0.05</code>。范围与默认值由工程师确认。</p>
+            </li>
+            <li id="param-top-n">
+              <div class="param-title"><strong>展示条目数</strong><span class="type">整数</span></div>
+              <code>top_n</code>
+              <p>控制展示数量。示例值 <code>20</code>。</p>
+            </li>
+            <li id="param-grouping">
+              <div class="param-title"><strong>分组方案</strong><span class="type">项目对象单选</span></div>
+              <code>grouping_scheme_id</code>
+              <p>从<a class="xref" href="#project-selector">当前项目读取可选方案</a>。</p>
+            </li>
+            <li id="param-sort">
+              <div class="param-title"><strong>排序方向</strong><span class="type">固定单选</span></div>
+              <code>sort_direction</code>
+              <p>升序 <code>asc</code> ／ 降序 <code>desc</code>。</p>
+            </li>
+          </ul>
+          <p class="card-foot">参数卡包含名称、代码、类型、取值配置、默认设置和说明。试填值仅用于示例。</p>
+        </div>
+      </article>
+
+      <article id="node-library" class="panel detail blue">
+        <div class="card-head"><h3>节点库</h3><p>指定一个展示节点的结果项与处理能力。</p></div>
+        <div class="card-body stack">
+          <div>
+            <h4>基础信息</h4>
+            <strong>GO 富集结果展示</strong>
+            <div class="meta"><span>稳定 ID <code>N_GO</code></span><span>版本 <code>v1</code></span></div>
+            <p class="small muted">展示 GO 富集结果表、成品图和气泡图。</p>
+          </div>
+          <div>
+            <h4>结果项</h4>
+            <ul class="result-list">
+              <li><code class="id">T1</code> 富集结果表 · 上传</li>
+              <li><code class="id">P1</code> 成品图 · 上传</li>
+              <li><code class="id">G1</code> 气泡图 · 脚本生成</li>
+            </ul>
+            <div class="track compact" aria-label="T1 富集结果表经绘图脚本生成 G1 气泡图">
+              <span class="step green">富集表 <code>T1</code></span><i class="wire" aria-hidden="true"></i><span class="step purple">绘图脚本</span><i class="wire" aria-hidden="true"></i><span class="step green">气泡图 <code>G1</code></span>
+            </div>
+            <p class="small muted display-params">展示参数引用 <a class="xref" href="#param-top-n">展示条目数</a>、<a class="xref" href="#param-sort">排序方向</a>。</p>
+          </div>
+          <div>
+            <h4>重分析配置</h4>
+            <p class="small"><strong>支持（示例）</strong> · 执行方式示例为下发本地 <span class="flag">待确认</span></p>
+            <p class="small muted">绑定 <a class="xref" href="#registry">GO 重分析执行入口</a> · 输入输出待确认</p>
+            <ol class="param-refs" aria-label="重分析参数顺序">
+              <li><a class="xref" href="#param-grouping"><span class="mono">1</span> 分组方案</a></li>
+              <li><a class="xref" href="#param-pvalue"><span class="mono">2</span> Pvalue 阈值</a></li>
+            </ol>
+          </div>
+        </div>
+      </article>
+
+      <article id="template-library" class="panel detail blue">
+        <div class="card-head"><h3>云流程模板库</h3><p>组合节点，并保存两级目录和显示顺序。</p></div>
+        <div class="card-body">
+          <div><h4>示例组学云流程</h4><code class="muted">F001 · v1</code></div>
+          <ul class="tree template-tree">
+            <li><span class="folder">数据质控</span><ul><li>质控汇总</li></ul></li>
+            <li><span class="folder">表达分析</span><ul><li>PCA 分析</li><li>样本相关性分析</li></ul></li>
+            <li><span class="folder">差异分析</span><ul><li>差异结果展示</li></ul></li>
+            <li><span class="folder">富集分析</span><ul>
+              <li><a class="xref" href="#node-library">GO 富集结果展示 <code class="id">N_GO · v1</code></a></li>
+              <li>KEGG 富集结果展示</li>
+            </ul></li>
+          </ul>
+          <ul class="tree-foot card-foot">
+            <li>一级标题负责目录分组。</li>
+            <li>二级节点引用节点库中的指定版本。</li>
+            <li>显示顺序保存在流程配置中。</li>
+            <li>实际文件在项目创建后填入。</li>
+          </ul>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section id="projects" class="section" aria-labelledby="projects-title">
+    <div class="section-head">
+      <h2 id="projects-title">项目实例与项目数据</h2>
+      <p>同一模板建立初始目录，各项目独立保存数据与结果。</p>
+    </div>
+    <div class="project-origin">
+      <a class="map-card blue" href="#template-library"><strong>示例组学云流程</strong><p><code>F001 · v1</code></p></a>
+      <div class="bridge"><span>按指定版本创建</span><i class="wire" aria-hidden="true"></i></div>
+      <a class="map-card green" href="#project-a"><strong>项目 A · 已有结果</strong><p>使用 <code>F001 v1</code> · 已有两个结果批次</p></a>
+      <div class="map-card green"><strong>项目 B · 等待上传</strong><p>使用 <code>F001 v1</code> · 已创建初始目录</p></div>
+    </div>
+    <div class="project-detail">
+      <article id="project-a" class="panel detail green">
+        <div class="card-head"><h3>项目 A</h3><p>示例项目 <code>PRJ-A</code> · 结果归档沿项目中的节点位置展开</p></div>
+        <div class="card-body">
+          <ul class="tree" aria-label="项目 A 的数据与结果目录">
+            <li><strong class="folder">项目 A</strong><ul>
+              <li>样本</li><li>分组方案</li><li>比较方案</li><li>基因／蛋白集</li>
+              <li><strong>项目节点</strong><ul>
+                <li>富集分析<ul>
+                  <li><strong>GO 富集结果展示</strong> <code class="id">A-GO</code>
+                    <ul>
+                      <li>第一次结果 <code class="id">A-R01</code></li>
+                      <li>第二次结果 <code class="id">A-R02</code><ul>
+                        <li>富集结果表 <code>T1 · go_enrichment.tsv</code></li>
+                        <li>上传成品图 <code>P1 · go_summary.png</code></li>
+                        <li>脚本生成气泡图 <code>G1 · go_bubble.png</code></li>
+                      </ul></li>
+                    </ul>
+                  </li>
+                </ul></li>
+              </ul></li>
+            </ul></li>
+          </ul>
+          <div class="address">项目位置 <code>A-GO</code> 由模板中的 <a class="xref" href="#node-library">节点定义 <code>N_GO · v1</code></a> 建立。<a class="xref" href="#manifest">查看文件交付清单示例</a>。</div>
+        </div>
+      </article>
+      <article class="panel detail green">
+        <div class="card-head"><h3>项目中的实际对象</h3><p>供节点参数选择，也随重分析任务一并传入。</p></div>
+        <div class="card-body">
+          <dl class="data-objects">
+            <div><dt>样本</dt><dd>稳定 ID 引用样本，显示名称可以编辑。</dd></div>
+            <div><dt>分组方案</dt><dd>规定哪些样本属于哪些组。</dd></div>
+            <div><dt>比较方案</dt><dd>保存比较对象及方向。</dd></div>
+            <div><dt>基因／蛋白集</dt><dd>保存选中的基因或蛋白。</dd></div>
+          </dl>
+          <div id="project-selector" class="selector" aria-label="分组方案参数从项目 A 的分组方案读取可选项">
+            <a class="map-card blue" href="#param-grouping"><strong>分组方案参数</strong><p><code>grouping_scheme_id</code></p></a>
+            <div class="bridge"><span>读取可选项</span><i class="wire dashed" aria-hidden="true"></i></div>
+            <div class="map-card green"><strong>项目 A 的分组方案</strong><p>示例方案 <code>GS-A01</code></p></div>
+          </div>
+          <p class="small muted">重分析任务可以记录项目中选中的方案 ID。样本与分组的具体编辑规则 <span class="flag">待确认</span>。</p>
+        </div>
+      </article>
+    </div>
+    <div class="versions" aria-label="模板版本与结果批次">
+      <div class="blue"><strong>模板版本</strong> <code>F001 v1</code> 标识创建项目时采用的页面结构与配置。</div>
+      <div class="green"><strong>结果批次</strong> <code>A-R01</code>、<code>A-R02</code> 标识项目节点先后收到的结果。</div>
+    </div>
+  </section>
+
+  <section id="flows" class="section" aria-labelledby="flows-title">
+    <div class="section-head">
+      <h2 id="flows-title">上传、绘图与重分析</h2>
+      <p>按本地服务器、传输和云端查看每一步的位置。</p>
+    </div>
+    <div class="panel flowboard">
+      <div class="lane-heads" aria-hidden="true"><div>本地服务器</div><div>传输</div><div>云端</div></div>
+
+      <article id="flow-a" class="flow-block">
+        <div class="flow-heading"><h3><span class="letter">A</span>本地结果上传</h3><p class="small muted">按项目节点位置归档文件和批次。</p></div>
+        <div class="lanes">
+          <div class="lane">
+            <p class="lane-caption">本地服务器</p>
+            <div class="track" aria-label="本地分析完成、生成结果文件、附带 manifest">
+              <span class="step orange">分析完成</span><i class="wire" aria-hidden="true"></i><span class="step green">生成结果文件</span><i class="wire" aria-hidden="true"></i><span class="step orange">附带 <code>manifest</code></span>
+            </div>
+            <div id="manifest" class="manifest">
+              <h4><code>manifest</code> · 这批文件的交付清单</h4>
+              <ul>
+                <li>项目 <code>PRJ-A</code></li>
+                <li>项目节点位置 <a class="xref" href="#project-a"><code>A-GO</code></a></li>
+                <li>结果项 <code>T1</code>（富集结果表）</li>
+                <li>结果批次 <code>A-R02</code></li>
+                <li>文件名 <code>go_enrichment.tsv</code> 及必要的文件信息</li>
+              </ul>
+              <p class="muted"><span class="flag">待确认</span> 以上为应表达的信息，正式字段与接口格式待确认。</p>
+            </div>
+          </div>
+          <div class="lane">
+            <p class="lane-caption">传输</p>
+            <div class="handoff">
+              <i class="wire" aria-hidden="true"></i><span class="step orange">上传结果包</span><i class="wire" aria-hidden="true"></i>
+            </div>
+            <p class="lane-info">结果文件及交付清单一并发送给云端。</p>
+          </div>
+          <div class="lane">
+            <p class="lane-caption">云端</p>
+            <div class="track" aria-label="云端校验归属、保存文件与结果记录、页面展示">
+              <span class="step orange">校验归属</span><i class="wire" aria-hidden="true"></i><span class="step orange">保存文件与结果记录</span><i class="wire" aria-hidden="true"></i><span class="step green">项目页面展示</span>
+            </div>
+            <p class="lane-info">以 <a class="xref" href="#project-a">项目节点位置 <code>A-GO</code></a> 定位，再校验结果项与批次。</p>
+            <div class="storage-split">
+              <a class="map-card gray" href="#storage"><strong>保存至文件存储</strong><p>表格、成品图和交付原文件</p></a>
+              <a class="map-card gray" href="#database"><strong>写入数据库</strong><p>文件归属、位置、结果项与批次</p></a>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article id="flow-b" class="flow-block">
+        <div class="flow-heading"><h3><span class="letter">B</span>云端重新绘图</h3><p class="small muted">使用已有结果重新绘图。</p></div>
+        <div class="lanes">
+          <div class="lane"><p class="lane-caption">本地服务器</p><p class="flow-empty">沿用路径 A 已交付的结果。</p></div>
+          <div class="lane"><p class="lane-caption">传输</p><p class="flow-empty">绘图步骤在云端完成。</p></div>
+          <div class="lane">
+            <p class="lane-caption">云端</p>
+            <div class="track" aria-label="已有结果表、选择绘图脚本和展示设置、生成图片、展示与保存对应关系">
+              <span class="step green">已有结果表 <code>T1</code></span><i class="wire" aria-hidden="true"></i><span class="step purple">选择脚本与展示设置</span><i class="wire" aria-hidden="true"></i><span class="step orange">生成图片</span><i class="wire" aria-hidden="true"></i><span class="step green">展示并保存 <code>G1</code></span>
+            </div>
+            <p class="lane-info">保存 <code>G1</code> 与源表 <code>T1</code> 的对应关系。展示设置可引用 <a class="xref" href="#param-top-n"><code>top_n</code></a>。</p>
+          </div>
+        </div>
+      </article>
+
+      <article id="flow-c" class="flow-block">
+        <div class="flow-heading"><h3><span class="letter">C</span>重分析</h3><p class="small muted">根据用户选择生成任务，并为原项目节点接收新结果。</p></div>
+        <div class="lanes">
+          <div class="lane">
+            <p class="lane-caption">本地服务器</p>
+            <div class="analysis-leg"><strong>本地执行入口</strong>收到任务后执行，完成后打包新结果。</div>
+            <p class="lane-info">本地端仍负责较重的生信分析。具体接入方式待确认。</p>
+          </div>
+          <div class="lane">
+            <p class="lane-caption">传输</p>
+            <div class="transfer-stack">
+              <div><span class="step orange">下发任务与参数</span><i class="wire reverse" aria-hidden="true"></i><span class="small muted">云端 → 本地服务器</span></div>
+              <div><span class="step orange">回传新结果</span><i class="wire" aria-hidden="true"></i><span class="small muted">本地服务器 → 云端</span></div>
+            </div>
+            <p class="lane-info"><span class="flag">待确认</span> 下发与回传协议</p>
+          </div>
+          <div class="lane analysis">
+            <p class="lane-caption">云端</p>
+            <div class="track" aria-label="选择参数和项目对象、生成任务、调用登记的执行入口">
+              <span class="step orange">选择参数与项目对象</span><i class="wire" aria-hidden="true"></i><span class="step orange">生成任务</span><i class="wire" aria-hidden="true"></i><span class="step purple">调用执行入口</span>
+            </div>
+            <p class="branch-label">按节点配置选择一种执行方式</p>
+            <div class="analysis-options">
+              <div class="analysis-leg"><strong>云端执行</strong>调用登记的云端程序，产出新结果。</div>
+              <div class="analysis-leg"><strong>下发本地执行</strong>经传输泳道交给本地入口，接收回传结果。</div>
+            </div>
+            <div class="branch-join"><i class="vertical-wire" aria-hidden="true"></i></div>
+            <div class="joint"><strong>关联原项目与节点</strong> · 以新批次写入项目 A 的 <code>A-GO</code>，保留既有结果。</div>
+          </div>
+        </div>
+        <div class="state-band">
+          <strong>任务状态</strong><span class="states">已提交 → 待处理 → 执行中 → 成功／失败</span>
+          <span class="muted">本地下发、等待回传等细分状态按实际接口进一步确定。</span>
+        </div>
+        <p class="flow-note">单个节点在 MVP 中配置一种重分析路径。平台层面可支持云端与本地两种路径。</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="support" class="section" aria-labelledby="support-title">
+    <div class="section-head">
+      <h2 id="support-title">系统支撑与待确认事项</h2>
+      <p>明确各模块负责什么，以及哪些约定仍需讨论。</p>
+    </div>
+    <div class="support-cards">
+      <article id="database" class="panel support-card">
+        <h3>配置与业务数据库</h3>
+        <dl><dt>职责</dt><dd>保存结构定义和业务关联，支撑归档与查询。</dd>
+          <dt>内容</dt><dd>参数、节点、流程、项目、样本关系、任务、结果归属、文件位置和版本。</dd>
+          <dt>待定项</dt><dd><span class="flag">技术待定</span> PostgreSQL／JSONB 为候选，实际实现待确定。</dd></dl>
+      </article>
+      <article id="storage" class="panel support-card">
+        <h3>文件存储</h3>
+        <dl><dt>职责</dt><dd>保存上传和生成的实际文件。</dd>
+          <dt>内容</dt><dd>表格、成品图、渲染图和交付文件。数据库记录其归属与存储位置。</dd>
+          <dt>待定项</dt><dd><span class="flag">技术待定</span> 具体存储方案。</dd></dl>
+      </article>
+      <article id="registry" class="panel support-card">
+        <h3>脚本与执行入口登记</h3>
+        <dl><dt>职责</dt><dd>提供节点可以绑定的绘图脚本和重分析入口。</dd>
+          <dt>内容</dt><dd>绘图脚本将表格转为图像。重分析入口接收任务参数并产出新结果。</dd>
+          <dt>待定项</dt><dd><span class="flag">待确认</span> 管理方式、入口代码、输入、参数、输出和版本约定。</dd></dl>
+      </article>
+      <article id="queue" class="panel support-card">
+        <h3>任务队列</h3>
+        <dl><dt>职责</dt><dd>需要异步执行时，管理等待调度的任务。</dd>
+          <dt>内容</dt><dd>待处理任务及其执行入口引用。</dd>
+          <dt>待定项</dt><dd><span class="flag">技术待定</span> 是否引入与具体技术，取决于执行方式和耗时。</dd></dl>
+      </article>
+      <article id="status" class="panel support-card">
+        <h3>状态管理</h3>
+        <dl><dt>职责</dt><dd>以业务规则与状态记录跟踪执行与交付。</dd>
+          <dt>内容</dt><dd>任务进度、成功或失败、结果是否到达。</dd>
+          <dt>待定项</dt><dd><span class="flag">待确认</span> 失败、重试、取消和回传状态规则，按业务需要确定实现方式。</dd></dl>
+      </article>
+      <article id="interface" class="panel support-card">
+        <h3>接口约定</h3>
+        <dl><dt>职责</dt><dd>定义本地服务器和云端如何交换任务与结果。</dd>
+          <dt>内容</dt><dd>上传清单、任务参数、结果回传和失败信息。</dd>
+          <dt>待定项</dt><dd><span class="flag">待确认</span> 上传字段、下发与回传协议、错误响应。</dd></dl>
+      </article>
+    </div>
+    <div class="decisions">
+      <article class="panel decision blue">
+        <h3>已有共识</h3>
+        <p>概念共识仅适用于产品设计阶段。项目、文件和批次均为讨论示例。</p>
+        <ul>
+          <li>参数、节点、流程三层定义。</li>
+          <li>按流程模板创建实际项目。</li>
+          <li>图表结果归属于项目中的节点。</li>
+          <li>可展示表格、展示成品图及按表格渲染图片。</li>
+          <li>节点按需登记重分析能力。</li>
+        </ul>
+      </article>
+      <article class="panel decision orange">
+        <h3>待确认</h3>
+        <ul>
+          <li><code>manifest</code> 的正式字段与上传接口。</li>
+          <li>项目样本与分组的具体编辑规则。</li>
+          <li>脚本库管理方式及输入输出约定。</li>
+          <li>本地重分析的下发与回传协议。</li>
+          <li>数据库和文件存储的实际选型。</li>
+          <li>是否需要引入任务队列。</li>
+          <li>失败、重试、取消等状态规则。</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <footer><span>生信云平台 · 系统架构总览</span><span>产品架构概念稿 · 用于设计讨论</span></footer>
+</main>
+</body>
+</html>
