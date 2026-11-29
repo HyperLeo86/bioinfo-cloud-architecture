@@ -1,0 +1,748 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5"><meta name="color-scheme" content="light"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>项目需求确认白板</title><style>/* Project confirmation board: crisp native zoom, readable type, contained controls. */
+:root{--canvas:#f7f8f4;--ink:#26372d;--muted:#62715b;--line:#d4decd;--green:#42653a;--focus:#a7782c;--font:"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;--ui-shadow:0 2px 7px #283e1c0a,0 8px 22px #283e1c07}
+*{box-sizing:border-box}
+html,body{width:100%;height:100%;margin:0}
+body.board-app{overflow:hidden;color:var(--ink);background:var(--canvas);font:14px/1.6 var(--font)}
+button,input,select,textarea{font:inherit}
+button{color:inherit;cursor:pointer;touch-action:manipulation}
+button,input,select,textarea{-webkit-tap-highlight-color:transparent}
+button:disabled{color:#8b9683;cursor:not-allowed}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+button:focus:not(:focus-visible){outline:none}
+input:focus-visible,textarea:focus-visible,select:focus-visible{outline-offset:2px}
+[hidden],.hidden{display:none!important}
+svg{display:block;flex:0 0 auto}
+button svg{width:18px;height:18px}
+::selection{color:#284421;background:#dceacf}
+
+/* Shared origin. JS sets CSS zoom; no world transform or compositing cache. */
+.viewport{position:fixed;inset:0;overflow:hidden;cursor:grab;touch-action:none;background-color:var(--canvas);background-image:radial-gradient(circle,#d5ddcb .8px,transparent .9px);background-size:26px 26px}
+.world{position:absolute;top:0;left:0;width:0;height:0;overflow:visible}
+.connectors{position:absolute;top:0;left:0;width:1px;height:1px;overflow:visible;fill:none;pointer-events:none}
+.connectors path{fill:none;stroke-width:1.8;stroke-linecap:round}
+.connectors path.active,.connectors path.selected{stroke-width:2.2}
+.connectors .connector-dashed,.connectors .reference-line{stroke-dasharray:4 5;stroke-width:1.4}
+.node-layer{position:absolute;top:0;left:0;width:0;height:0;overflow:visible}
+.viewport.space-pan,.viewport.space-pan .map-node,.viewport.space-pan .node-main{cursor:grab}
+.viewport.panning,.viewport.is-panning,.viewport.panning .map-node,.viewport.panning .node-main,.panning .viewport{cursor:grabbing}
+
+/* Node actions stay contained; editing connection handles straddle the border. */
+.map-node{--accent:var(--branch,var(--branch-color,var(--node-color,#738964)));position:absolute;min-width:0;border:1px solid #d5dfcd;border-radius:13px;background:#fff;box-shadow:0 2px 5px #273c1e06}
+.map-node:hover{border-color:#9bb18b}
+.map-node.selected{border-color:#78965e;box-shadow:0 0 0 2px #dfe9d6}
+.map-node:focus-within{border-color:#8ca674}
+.node-top{position:relative;min-height:88px;border-radius:inherit}
+.node-main{display:flex;align-items:center;gap:10px;width:100%;min-width:0;min-height:88px;padding:16px 62px 16px 18px;border:0;border-radius:inherit;color:var(--ink);background:transparent;text-align:left}
+.node-main:hover{background:#f4f8ef}
+.node-main:focus-visible{outline-offset:2px;border-radius:10px}
+.node-copy{display:flex;flex:1;min-width:0;flex-direction:column;align-items:flex-start;gap:7px}
+.node-title{display:block;width:100%;color:#31452b;font-size:18px;font-weight:550;line-height:1.65;overflow-wrap:anywhere;white-space:normal}
+.node-meta{display:block;max-width:100%;color:#68775d;font-size:12px;font-weight:400;line-height:1.6;letter-spacing:.1px;overflow-wrap:anywhere}
+.node-mark{display:flex;flex:0 0 auto;align-items:center;justify-content:center;min-width:16px;min-height:21px;color:var(--accent);font-size:16px;line-height:1.3;font-weight:500}
+.node-mark:empty,.node-meta:empty,.node-count:empty{display:none}
+.node-mark svg{width:19px;height:19px}
+.node-mark>i{display:block;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.node-count{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;min-width:26px;min-height:25px;padding:2px 5px;border-radius:5px;color:#647a52;background:#edf3e6;font-size:12px;line-height:1.3}
+.node-actions{position:absolute;top:10px;right:9px;display:flex;flex-direction:column;align-items:center;gap:5px;width:36px;height:auto}
+.node-toggle,.note-toggle,.focus-toggle{position:static;display:flex;flex:0 0 32px;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:1px solid #dce5d2;border-radius:7px;color:#6b8458;background:#f7faf2;font-size:14px;font-weight:500;line-height:1}
+.node-toggle{order:0}
+.note-toggle{order:1;color:#7d8065;border-color:transparent;background:transparent}
+.focus-toggle{order:2}
+.node-toggle svg,.note-toggle svg,.focus-toggle svg{width:16px;height:16px}
+.node-toggle:hover,.focus-toggle:hover{color:#3d612d;border-color:#b7cba5;background:#edf5e3}
+.note-toggle:hover,.note-toggle[aria-pressed="true"],.note-toggle.has-content{color:#896726;border-color:#e1d0ad;background:#fff5df}
+.expanded>.node-top .node-toggle{color:#4c6d39;border-color:#bfd2ae;background:#eaf3df}
+.node-top:has(.focus-toggle),.node-top:has(.focus-toggle)>.node-main{min-height:124px}
+.node-body{padding:0 19px 19px;color:#455c3a;font-size:17px;line-height:1.9;overflow-wrap:anywhere;white-space:pre-line}
+.node-body p{margin:0 0 12px}
+.node-body p:last-child{margin-bottom:0}
+.node-body ul{margin:0;padding-left:22px}
+.node-body a{color:#4e6f3e;text-underline-offset:3px}
+.source-status{display:block;max-width:calc(100% - 38px);margin:0 19px 15px;color:#61744f;font-size:12px;line-height:1.7;overflow-wrap:anywhere}
+
+/* Current question-only lanes. */
+.kind-lane{--lane-ink:#5d7351;--lane-line:#d2deca;--lane-paper:#f4f8ef;border-color:var(--lane-line);border-radius:12px;background:var(--lane-paper);box-shadow:none}
+.kind-lane[data-audience="client"]{--lane-ink:#916a28;--lane-line:#e2d2b1;--lane-paper:#fff9ec}
+.kind-lane[data-audience="self"]{--lane-ink:#536f80;--lane-line:#cbdbe5;--lane-paper:#f0f6fa}
+.kind-lane[data-audience="joint"]{--lane-ink:#78608b;--lane-line:#dacfe4;--lane-paper:#f7f2fb}
+.kind-lane[data-audience="facts"]{--lane-ink:#657b55;--lane-line:#d4e0c9;--lane-paper:#f4f8ef}
+.kind-lane .node-title{color:var(--lane-ink);font-size:18px;font-weight:600}
+.kind-lane .node-meta,.kind-lane .node-mark{color:var(--lane-ink)}
+.kind-lane .node-main:hover{background:var(--lane-paper)}
+.kind-lane .node-toggle{color:var(--lane-ink);border-color:var(--lane-line);background:#fff}
+.kind-lane:hover,.kind-lane.selected{border-color:var(--lane-ink)}
+.kind-question{border-color:#e1d8c4;background:#fffdf7}
+.kind-question .node-title{color:#755925;white-space:pre-wrap}
+.kind-question .node-meta{color:#7f693f}
+.kind-question .node-mark{color:#ae8748;font-size:17px}
+.kind-question .node-main:hover{background:#fff9ec}
+.kind-question.selected{border-color:#b89558;box-shadow:0 0 0 2px #f2e8d3}
+.kind-question .node-toggle{color:#8f7239;border-color:#e4d6b9;background:#fffaf0}
+.kind-question[data-audience="self"]{border-color:#cbdbe5;background:#f5f9fc}
+.kind-question[data-audience="self"] .node-title{color:#35536a}
+.kind-question[data-audience="self"] .node-meta{color:#5b7181}
+.kind-question[data-audience="self"] .node-mark{color:#58798f}
+.kind-question[data-audience="self"] .node-main:hover{background:#edf4f8}
+.kind-question[data-audience="self"] .node-toggle{color:#506d83;border-color:#cbdce7;background:#edf4f8}
+.kind-question[data-audience="self"].selected{border-color:#6f92a8;box-shadow:0 0 0 2px #dfeaf1}
+.kind-question[data-audience="joint"]{border-color:#ddd0e6;background:#fbf8fd}
+.kind-question[data-audience="joint"] .node-title{color:#654f76}
+.kind-question[data-audience="joint"] .node-meta{color:#766183}
+.kind-question[data-audience="joint"] .node-mark{color:#9277a4}
+.kind-question[data-audience="joint"] .node-main:hover{background:#f5effa}
+.kind-question[data-audience="joint"] .node-toggle{color:#715884;border-color:#decfe9;background:#f5effa}
+.kind-question[data-audience="joint"].selected{border-color:#a78bb9;box-shadow:0 0 0 2px #eee4f4}
+.kind-question-detail{border-color:#d7e0cf;background:#fff}
+.kind-question-detail .node-title{color:#3c5531;font-size:17px;font-weight:450;line-height:1.9;white-space:pre-wrap}
+.kind-question-detail .node-main{align-items:flex-start;padding-top:18px;padding-bottom:18px}
+.audience-tag{display:inline-flex;align-items:center;align-self:flex-start;max-width:100%;padding:3px 7px;border:1px solid #dfe7d5;border-radius:5px;color:#60764f;background:#f0f5e9;font-size:12px;font-weight:450;line-height:1.5;overflow-wrap:anywhere}
+.audience-tag[data-audience="client"]{color:#8c692e;border-color:#eeddbd;background:#fff3dc}
+.audience-tag[data-audience="self"]{color:#506d83;border-color:#d6e2ea;background:#edf4f8}
+.audience-tag[data-audience="joint"]{color:#715884;border-color:#e2d8eb;background:#f5effa}
+.audience-tag[data-audience="facts"]{color:#5c7449;border-color:#dfe8d3;background:#f0f6e7}
+.map-node>.audience-tag{margin:0 18px 15px}
+.node-copy>.audience-tag{margin-top:3px}
+
+/* Notes stay attached to their original question. */
+.node-note{margin:0 11px 11px;padding:14px;border:1px solid #e8d9bb;border-radius:9px;background:#fff8e8;cursor:auto}
+.node-note.editing{border-color:#ceb47d;background:#fff9ed}
+.note-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:11px}
+.note-status{min-width:0;max-width:190px;min-height:32px;padding:5px 22px 5px 7px;border:1px solid #decba4;border-radius:6px;color:#82632d;background:#fffdf7;font-size:12px;line-height:1.5}
+.note-status-label{display:inline-flex;align-items:center;gap:6px;color:#8a6b32;font-size:12px;line-height:1.7}
+.note-status-label:before{content:"";width:5px;height:5px;flex:0 0 auto;border-radius:50%;background:#c09c5b}
+.note-done{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;min-width:38px;min-height:32px;padding:5px 8px;border:0;border-radius:6px;color:#7c602e;background:#f5ebd5;font-size:12px;line-height:1.6}
+.note-done:hover{color:#6c501f;background:#eddfc1}
+.note-done svg{width:15px;height:15px}
+.note-input{display:block;width:100%;min-height:105px;margin:0;padding:11px;border:1px solid #e4d7ba;border-radius:7px;color:#72582c;background:#fffef9;font-size:16px;line-height:1.85;resize:vertical;user-select:text;touch-action:auto}
+.note-input::placeholder{color:#ad9975}
+.note-input:focus-visible{outline-color:#ba954d}
+.note-preview,button.note-preview{display:block;width:100%;min-height:24px;margin:0;padding:0;border:0;color:#7d6030;background:transparent;font-size:16px;font-weight:400;line-height:1.85;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap;user-select:text}
+button.note-preview:hover{color:#5b421a}
+.note-preview:empty{display:none}
+.node-note small{display:block;margin-top:9px;color:#806a40;font-size:12px;line-height:1.7}
+
+/* All three top-level controls share the same 72px height and top edge. */
+.board-header{position:fixed;top:22px;left:24px;right:24px;z-index:40;display:flex;align-items:flex-start;gap:16px;min-height:72px;pointer-events:none}
+.board-brand,.module-picker,.header-actions{height:72px;border:1px solid #d7e0ce;border-radius:12px;background:#fff;box-shadow:var(--ui-shadow);pointer-events:auto}
+.board-brand{display:flex;flex:0 0 auto;align-items:center;gap:12px;padding:9px 17px 9px 9px;text-decoration:none;color:var(--ink)}
+.brand-symbol{display:grid;place-items:center;width:52px;height:52px;flex:0 0 auto;border-radius:10px;color:#f4f7ed;background:#315537;font-family:Georgia,serif;font-size:29px;line-height:1}
+.brand-symbol svg{width:29px;height:29px}
+.brand-name{display:block;color:#2d432b;font-size:18px;font-weight:650;line-height:1.4;letter-spacing:.1px}
+.brand-subtitle{display:block;margin-top:4px;color:#677b59;font-size:12px;font-weight:450;line-height:1.5;letter-spacing:.1px}
+.board-brand small{display:none}
+.module-picker{display:flex;align-items:center;gap:11px;min-width:0;margin:0;padding:12px 13px 12px 16px}
+.module-picker>label,.module-picker>span{flex:0 0 auto;color:#64775a;font-size:12px;line-height:1.7}
+#module-select{display:block;width:225px;max-width:29vw;min-width:0;min-height:42px;margin:0;padding:9px 30px 9px 12px;border:1px solid #e1e8d9;border-radius:7px;color:#3e5d32;background-color:#f5f8ef;font:14px/1.6 var(--font);cursor:pointer;touch-action:manipulation}
+#module-select:hover{border-color:#c4d5b4;background-color:#eff5e7}
+#module-select:focus-visible{outline-color:#8fa878}
+#module-select option{padding:8px;color:#3f5a33;background:#fff;font-size:14px}
+.header-actions{display:flex;align-items:center;gap:7px;margin-left:auto;padding:12px}
+.icon-btn,.text-btn,.save-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:36px;min-height:38px;padding:8px 10px;border:0;border-radius:7px;color:#627a52;background:transparent;font-size:13px;line-height:1.5;text-decoration:none;white-space:nowrap}
+.icon-btn{width:38px;padding:8px}
+.icon-btn svg,.text-btn svg,.save-btn svg{width:18px;height:18px}
+.icon-btn:hover,.text-btn:hover{color:#365d25;background:#eef5e5}
+.header-actions .save-btn{min-width:102px;min-height:40px;padding:9px 13px;color:#fff;background:#4a6a3b;font-size:13px}
+.header-actions .save-btn:hover{color:#fff;background:#365729}
+.toolbar-divider,.header-actions .divider{width:1px;height:23px;flex:0 0 auto;margin:0 3px;background:#dde5d4}
+.view-switch{display:flex;align-items:center;gap:4px;height:72px;padding:9px;border:1px solid #d7e0ce;border-radius:12px;background:#fff;pointer-events:auto}
+.view-switch button{min-height:38px;padding:8px 12px;border:0;border-radius:7px;color:#627a52;background:transparent;font-size:13px}
+.view-switch button.active,.view-switch button[aria-pressed="true"],.view-switch button[aria-selected="true"]{color:#42652f;background:#edf4e3}
+.module-context{display:flex;align-items:center;gap:7px;height:72px;max-width:340px;padding:12px 16px;border:1px solid #d7e0ce;border-radius:12px;color:#627b51;background:#fff;font-size:13px;text-align:left;pointer-events:auto}
+.module-context>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.module-context:hover{color:#3e612d;background:#f3f8ec}
+
+/* Lower instruments. */
+.board-controls{position:fixed;bottom:22px;left:24px;z-index:40;display:flex;align-items:center;gap:4px;padding:6px;border:1px solid #d7e1cd;border-radius:10px;background:#fff;box-shadow:var(--ui-shadow)}
+.board-controls button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:34px;height:36px;padding:7px 9px;border:0;border-radius:6px;color:#687e59;background:transparent;font-size:19px;line-height:1}
+.board-controls button:hover{color:#3a5e29;background:#edf4e3}
+.board-controls button svg{width:17px;height:17px}
+.board-controls .zoom-value,.zoom-value{display:inline-flex;align-items:center;justify-content:center;min-width:52px;height:36px;color:#61784f;font-size:12px;font-variant-numeric:tabular-nums}
+.board-controls .fit-btn{min-width:35px;padding:7px 8px;font-size:12px}
+.board-hint{position:fixed;bottom:35px;left:50%;z-index:30;max-width:min(600px,calc(100vw - 540px));margin:0;color:#7a8c6b;font-size:12px;line-height:1.7;text-align:center;pointer-events:none;transform:translateX(-50%)}
+.board-hint kbd{padding:2px 4px;border:1px solid #dbe4d0;border-radius:3px;font-family:inherit;font-size:11px}
+.save-indicator{position:fixed;bottom:36px;right:26px;z-index:30;display:flex;align-items:center;gap:7px;max-width:205px;color:#758a65;font-size:11px;line-height:1.7;pointer-events:none}
+.save-indicator:before{content:"";width:5px;height:5px;flex:0 0 auto;border-radius:50%;background:#8da873}
+.save-indicator>i{display:none}
+.save-indicator.warning{color:#a17d37}
+.save-indicator.warning:before{background:#c09b56}
+
+/* Temporary search and saving menus. */
+.popover{position:fixed;top:106px;right:24px;z-index:70;width:min(420px,calc(100vw - 28px));max-height:calc(100dvh - 185px);padding:18px;overflow-y:auto;overscroll-behavior:contain;border:1px solid #d1dfc5;border-radius:12px;color:var(--ink);background:#fff;box-shadow:0 5px 18px #283d1e12,0 20px 48px #283d1e0d}
+.popover h2,.popover h3{margin:0 0 14px;color:#466336;font-size:16px;font-weight:600}
+.popover>p{margin:0 0 13px;color:#6f835f;font-size:13px;line-height:1.85}
+.popover p:last-child{margin-bottom:0}
+.popover hr{height:1px;margin:16px 0;border:0;background:#dfe7d5}
+.popover-title,.popover-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-3px 0 11px;color:#4c6b3b;font-size:16px;font-weight:550}
+.popover-title .icon-btn,.popover-head .icon-btn{width:32px;min-width:32px;min-height:32px;padding:5px;font-size:22px}
+.search-popover{padding:15px}
+.search-field{display:flex;align-items:center;gap:9px;width:100%;padding:6px 10px 6px 13px;border:1px solid #ccddbe;border-radius:8px;background:#f8fbf3}
+.search-field>svg{width:17px;height:17px;color:#7f9b69}
+.search-field>input{min-width:0;width:100%;padding:0;border:0;outline:none;color:#3e5e2d;background:transparent;font-size:15px;line-height:1.8}
+.search-field:focus-within{border-color:#8fae76}
+.search-field input::placeholder{color:#8b9e79}
+.search-field .icon-btn{width:32px;min-width:32px;min-height:32px;padding:4px;font-size:22px}
+.search-results{display:flex;flex-direction:column;gap:5px;margin-top:12px}
+.search-empty,.search-results>p{margin:0;padding:12px 4px 5px;color:#7e936b;font-size:13px;line-height:1.8}
+.search-result{display:flex;flex-direction:column;align-items:flex-start;width:100%;padding:13px 11px;border:1px solid transparent;border-radius:8px;color:#526d41;background:transparent;text-align:left}
+.search-result:hover{border-color:#dbe6d0;background:#f3f8ec}
+.search-result strong,.search-result .result-title{color:#496437;font-size:15px;font-weight:550;line-height:1.75;overflow-wrap:anywhere}
+.search-result small,.search-result .result-path,.search-result>span{margin-top:5px;color:#7b9068;font-size:12px;line-height:1.7;overflow-wrap:anywhere}
+.search-result mark{color:#8b692b;background:#f6e8bd}
+.menu-button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;margin:4px 0;padding:13px 12px;border:1px solid transparent;border-radius:8px;color:#4e6a3b;background:transparent;text-align:left;font-size:14px;line-height:1.7}
+.menu-button:hover{border-color:#d7e4ca;background:#f2f8e9}
+.menu-button strong{color:#4b6838;font-size:15px;font-weight:550}
+.menu-button small{display:block;color:#798e65;font-size:12px;line-height:1.8}
+.menu-button.primary,.save-popover .menu-button:first-of-type{border-color:#d6e4c8;color:#52703e;background:#eff6e4}
+.menu-button.primary:hover,.save-popover .menu-button:first-of-type:hover{background:#e8f1da}
+.menu-button>svg{width:19px;height:19px;color:#7c9967}
+.menu-button>span{display:flex;flex-direction:column;gap:3px}
+.menu-footnote{display:block;margin:16px 2px 1px;color:#849772;font-size:12px;line-height:1.8}
+.import-label{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:15px 2px 0;color:#64834e;font-size:13px;line-height:1.8}
+.import-label>svg{width:16px;height:16px}
+.import-label>input{width:100%;min-width:0;padding:5px 0 0;color:#7b9267;font-size:12px}
+.import-label>input::file-selector-button{margin-right:9px;padding:7px 10px;border:1px solid #ccdebd;border-radius:6px;color:#5f8048;background:#f0f7e6;font:inherit;cursor:pointer}
+#import-feedback{margin-top:14px;color:#8e7039;font-size:12px;line-height:1.85}
+#import-feedback:empty{display:none}
+#import-feedback>p{margin:0 0 9px}
+#import-feedback>.text-btn{background:#f5ead4;color:#8b6b2e;font-size:12px}
+.toast{position:fixed;left:50%;bottom:85px;z-index:90;width:max-content;max-width:calc(100vw - 28px);padding:12px 18px;border:1px solid #456633;border-radius:9px;color:#fff;background:#3e5d2e;box-shadow:0 7px 20px #283d2012;font-size:13px;line-height:1.8;text-align:center;transform:translateX(-50%)}
+
+/* Compatibility types retain visual styles without adding any navigation. */
+.kind-root{color:#fff;border-color:#315236;background:#315236}
+.kind-root .node-title{color:#fff;font-size:20px}
+.kind-root .node-meta{color:#cfddc3}
+.kind-root .node-main:hover{background:#315236}
+.kind-root .node-mark{color:#e2ead9;font-size:23px}
+.kind-module{background:#f8fbf3}
+.kind-group,.kind-category{background:#f9fbf5}
+.kind-category .node-title{color:#617c50;font-size:17px}
+.kind-claim .node-title,.kind-row .node-title{font-size:18px}
+.kind-topic{border-color:#d0dfc3;background:#f6faef}
+.kind-detail .node-title{color:#6e865b;font-size:15px}
+.kind-detail .node-body{color:#465e38;font-size:17px}
+.kind-reference{background:#f8faf5}
+.kind-reference .node-title,.kind-reference .node-body{color:#6b7f5a;font-size:15px}
+.kind-note{border-color:#e4d4b2;background:#fff9eb}
+.kind-note .node-title{color:#8b6a2f;font-size:17px}
+
+@media(min-width:1800px){
+.board-header{top:26px;left:30px;right:30px}.board-controls{bottom:28px;left:30px}.save-indicator{bottom:42px;right:32px}.board-hint{bottom:41px}.popover{top:110px;right:30px}
+}
+@media(max-width:1050px){
+.board-header{gap:12px;left:18px;right:18px}.board-brand{gap:9px;padding-right:12px}.module-picker{gap:8px;padding-left:12px;padding-right:10px}#module-select{width:185px;max-width:25vw}.header-actions{gap:4px;padding-left:9px;padding-right:9px}.header-actions .save-btn{min-width:96px;padding-left:10px;padding-right:10px}.board-hint{display:none}.popover{right:18px}
+}
+@media(max-width:800px){
+.board-header{gap:9px}.board-brand{gap:8px;padding-right:10px}.module-picker{gap:6px;padding-left:9px;padding-right:8px}.module-picker>span,.module-picker>label{font-size:11px}#module-select{width:160px;max-width:23vw;font-size:13px}.header-actions{gap:2px;padding-left:7px;padding-right:7px}.header-actions .icon-btn{width:34px;min-width:34px;padding:7px}.header-actions .save-btn{min-width:90px;font-size:12px}
+}
+@media(max-width:700px){
+.board-header{top:12px;left:12px;right:12px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px}.board-brand,.module-picker,.header-actions{height:72px;border-radius:10px}.board-brand{width:fit-content;max-width:100%;gap:8px;padding:9px 10px 9px 8px}.brand-symbol{width:48px;height:48px;border-radius:9px;font-size:27px}.brand-name{font-size:18px}.brand-subtitle{font-size:12px;letter-spacing:0;white-space:nowrap}.header-actions{grid-column:2;grid-row:1;gap:2px;margin-left:0;padding-left:7px;padding-right:7px}.header-actions .icon-btn{width:32px;min-width:32px;min-height:36px;padding:7px}.header-actions .icon-btn svg{width:17px;height:17px}.header-actions .save-btn{min-width:77px;min-height:38px;gap:4px;padding:8px;font-size:12px}.header-actions .toolbar-divider{margin-left:1px;margin-right:1px}.module-picker{grid-column:1/-1;grid-row:2;gap:12px;width:100%;padding:12px}.module-picker>span,.module-picker>label{font-size:12px}#module-select{flex:1;width:100%;max-width:none;min-height:42px;font-size:16px}#module-select option{font-size:16px}.view-switch,.module-context{grid-column:1/-1;height:52px;max-width:none}.board-controls{bottom:14px;left:12px;gap:2px;padding:5px}.board-controls button{min-width:31px;height:34px;padding:6px 8px}.board-controls .zoom-value{min-width:47px;height:34px;font-size:11px}.board-controls .fit-btn{min-width:31px}.save-indicator{right:13px;bottom:29px;max-width:calc(100vw - 215px);font-size:10px}.popover{top:176px;right:12px;width:calc(100vw - 24px);max-height:calc(100dvh - 248px);padding:15px}.search-field>input{font-size:16px}.toast{bottom:75px;padding:11px 15px;font-size:12px}
+}
+@media(max-width:370px){
+.board-header{left:9px;right:9px;gap:6px}.board-brand{gap:6px;padding-left:6px;padding-right:8px}.brand-symbol{width:43px;height:48px;font-size:26px}.brand-name{font-size:17px}.brand-subtitle{font-size:11px}.header-actions{padding-left:5px;padding-right:5px}.header-actions .icon-btn{width:30px;min-width:30px}.header-actions .save-btn{min-width:73px;padding-left:6px;padding-right:6px}
+}
+@media(prefers-reduced-motion:reduce){
+*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+@media print{
+.board-header,.board-controls,.board-hint,.save-indicator,.popover,.toast,.node-actions{display:none!important}body.board-app{overflow:visible;background:#fff}.viewport{position:relative;min-height:100vh;overflow:visible;background:#fff}.map-node{box-shadow:none;break-inside:avoid}.node-main{padding-right:18px}
+}
+
+
+/* Project names are data; long titles cannot displace the toolbar. */
+.board-brand{max-width:min(430px,36vw)}
+.board-brand>div{min-width:0}
+.brand-name,.brand-subtitle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.empty-board{position:fixed;inset:45% 20px auto;text-align:center;font-size:18px;color:#526776;pointer-events:none}
+.kind-lane[data-audience="pending"]{--lane-ink:#526776;--lane-line:#cbd5df;--lane-paper:#f0f4f7}
+.kind-question[data-audience="pending"]{background:#f6f8fa;border-color:#cbd5df}
+.kind-question[data-audience="pending"] .node-title{color:#455d6e}
+.kind-question[data-audience="pending"] .node-meta{color:#5b6b77}
+.audience-tag[data-audience="pending"]{color:#526776;border-color:#cbd5df;background:#edf2f6}
+@media(max-width:700px){.board-brand{width:100%;max-width:100%;min-width:0}.brand-name{font-size:16px}.brand-subtitle{font-size:11px}}
+
+/* Editing stays in a separate dock; the project header never shifts. */
+.board-hint{display:none}
+.edit-dock{position:fixed;bottom:22px;left:50%;z-index:50;display:flex;flex-direction:column;align-items:center;gap:10px;max-width:calc(100vw - 580px);transform:translateX(-50%);pointer-events:none}
+.edit-entry,.edit-toolbar,.edit-selection{pointer-events:auto;box-shadow:var(--ui-shadow);border:1px solid #d7e0ce;background:#fff;border-radius:10px}
+.edit-entry{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:10px 17px;color:#4b6b3c;font-size:13px;white-space:nowrap}
+.edit-entry svg{width:17px;height:17px}
+.edit-entry:hover{border-color:#b8cda7;background:#f3f8ed}
+.edit-toolbar{display:flex;align-items:center;justify-content:center;gap:3px;padding:6px;white-space:nowrap}
+.edit-toolbar .icon-btn{font-size:23px;font-family:var(--font);font-weight:400;line-height:1}
+.edit-toolbar .icon-btn:disabled{opacity:.45}
+.edit-toolbar .edit-primary{color:#36592b;background:#edf5e5}
+.edit-toolbar .edit-finish{margin-left:4px;color:#fff;background:#4a6a3b}
+.edit-toolbar .edit-finish:hover{background:#365729}
+.edit-selection{display:flex;align-items:center;gap:5px;max-width:min(600px,calc(100vw - 40px));padding:6px 8px 6px 13px}
+.edit-selection-title{max-width:230px;min-width:45px;margin-right:6px;overflow:hidden;color:#42603a;font-size:13px;font-weight:550;text-overflow:ellipsis;white-space:nowrap}
+.edit-selection button{flex-shrink:0;font-size:12px}
+.danger-text{color:#98604a}
+.danger-text:hover{color:#8d422a;background:#fcf0e9}
+body.is-editing .map-node.kind-question .node-main{cursor:move}
+body.is-editing .map-node.selected{outline:2px solid #78965e;outline-offset:4px}
+.connectors .alignment-guide{stroke:#57836b;stroke-width:1;stroke-dasharray:5 5;vector-effect:non-scaling-stroke;opacity:.85;pointer-events:none}
+body.is-editing .map-node.dragging{box-shadow:0 8px 30px #283e1c20;z-index:10;cursor:grabbing}
+body.is-editing .map-node.dragging .node-main{cursor:grabbing}
+body.is-editing .board-hint{display:none}
+.edit-dialog{width:min(580px,calc(100vw - 32px));max-height:calc(100dvh - 40px);padding:0;border:1px solid #cfdbc5;border-radius:16px;color:var(--ink);background:#fff;box-shadow:0 22px 100px #20381d30;overflow:auto;overscroll-behavior:contain}
+.edit-dialog::backdrop{background:#293b2855;backdrop-filter:blur(3px)}
+.edit-dialog form{margin:0;padding:24px}
+.edit-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:21px}
+.edit-dialog-head h2{margin:0;color:#34522e;font-size:20px;line-height:1.5;font-weight:600}
+.edit-dialog-head .icon-btn{flex:0 0 34px;width:34px;min-height:34px;font-size:24px}
+.edit-form-fields{display:flex;flex-direction:column;gap:18px}
+.edit-field{display:flex;flex-direction:column;gap:7px;min-width:0;color:#526b46;font-size:13px;font-weight:500;line-height:1.6}
+.edit-field input,.edit-field textarea,.edit-field select{display:block;width:100%;min-width:0;min-height:44px;padding:10px 12px;border:1px solid #d4dfcb;border-radius:8px;color:#2f4729;background:#fbfcf9;font-size:15px;font-weight:400;line-height:1.7;touch-action:auto}
+.edit-field select{padding-right:28px;cursor:pointer}
+.edit-field textarea{min-height:122px;resize:vertical}
+.edit-field input::placeholder,.edit-field textarea::placeholder{color:#87967b;font-size:14px}
+.edit-form-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.edit-dialog-footer{display:flex;align-items:center;justify-content:flex-end;gap:9px;margin-top:24px;padding-top:19px;border-top:1px solid #e5ebdf}
+.edit-dialog-footer .text-btn{min-height:40px;padding:9px 15px}
+.edit-submit{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:9px 19px;border:1px solid #4a6a3b;border-radius:8px;color:#fff;background:#4a6a3b;font-size:14px;font-weight:500;line-height:1.5;white-space:nowrap}
+.edit-submit:hover{border-color:#365729;background:#365729}
+.edit-submit:disabled{color:#fff;background:#8a9b7f;border-color:#8a9b7f;opacity:.7}
+.edit-submit.edit-danger{border-color:#9c6049;background:#9c6049}
+.edit-submit.edit-danger:hover{border-color:#854a35;background:#854a35}
+.edit-footer-spacer{flex:1}
+.edit-form-error{margin:18px 0 0;padding:10px 12px;border:1px solid #ebccbd;border-radius:7px;color:#934e32;background:#fff4ed;font-size:13px;line-height:1.7;white-space:pre-line}
+.edit-dialog-small{width:min(460px,calc(100vw - 32px))}
+.delete-question-title{margin:0 0 15px;color:#344d2d;font-size:17px;line-height:1.7;overflow-wrap:anywhere}
+.delete-explanation{margin:0;color:#6a795e;font-size:14px;line-height:1.9}
+@media(min-width:1800px){.edit-dock{bottom:28px}}
+@media(max-width:1250px){.edit-dock{bottom:85px;max-width:calc(100vw - 40px)}}
+@media(max-width:700px){
+ .edit-dock{bottom:74px;width:calc(100vw - 24px);max-width:none;gap:8px}
+ .edit-entry{min-height:42px;padding:8px 16px}
+ .edit-toolbar{width:100%;gap:2px;padding:5px;flex-wrap:wrap;border-radius:10px}
+ .edit-toolbar .text-btn{min-height:36px;padding:7px 9px;font-size:12px}
+ .edit-toolbar .icon-btn{min-width:32px;width:32px;min-height:36px;padding:5px;font-size:21px}
+ .edit-toolbar .toolbar-divider{height:20px;margin:0 1px}
+ .edit-toolbar .edit-finish{margin-left:0}
+ .edit-selection{width:100%;max-width:100%;gap:2px;padding:5px 7px 5px 10px}
+ .edit-selection-title{flex:1;max-width:none;font-size:12px;margin-right:2px}
+ .edit-selection button{min-width:0;min-height:34px;padding:7px;font-size:11px}
+ .edit-dialog{width:calc(100vw - 24px);max-height:calc(100dvh - 24px);border-radius:13px}
+ .edit-dialog form{padding:19px}
+ .edit-dialog-head{margin-bottom:18px}
+ .edit-dialog-head h2{font-size:19px}
+ .edit-form-fields{gap:15px}
+ .edit-field input,.edit-field textarea,.edit-field select{font-size:16px}
+ .edit-form-row{gap:12px}
+ .edit-dialog-footer{gap:6px;margin-top:20px;padding-top:16px}
+ .edit-dialog-footer .text-btn{padding:8px 11px}
+ .edit-submit{padding:9px 15px}
+ body.is-editing .toast{bottom:193px}
+}
+@media(max-width:390px){.edit-form-row{grid-template-columns:1fr;gap:15px}.edit-toolbar .text-btn{padding-left:7px;padding-right:7px}.edit-selection-title{min-width:24px}}
+@media print{.edit-dock,.edit-dialog{display:none!important}}
+
+/* Direct canvas editing: clear connection handles, quiet controls, native text. */
+.node-footer{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:43px;padding:0 14px 15px 18px}
+.node-footer>.audience-tag{min-width:0;max-width:calc(100% - 42px);margin:0}
+.node-add-child{display:inline-flex;align-items:center;justify-content:center;flex:0 0 28px;width:28px;height:28px;padding:0;border:1px solid #b9cda9;border-radius:7px;color:#4b6b3c;background:#f1f7e9;font:400 22px/1 var(--font)}
+.node-add-child:hover{border-color:#789b5f;color:#305321;background:#e4f0d8}
+.node-add-child:active{background:#dbeacb}
+.connection-port{position:absolute;top:50%;z-index:4;display:flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:transparent;cursor:crosshair;touch-action:none;transform:translateY(-50%)}
+.connection-port[data-port-side="left"]{left:-12px}
+.connection-port[data-port-side="right"]{right:-12px}
+.connection-port::before{content:"";display:block;width:10px;height:10px;border:2px solid #82996f;border-radius:50%;background:#fff;box-shadow:0 0 0 3px var(--canvas)}
+.connection-port:hover::before,.connection-port:focus-visible::before{border-color:#496d32;background:#dceccb;box-shadow:0 0 0 4px #e6efdc}
+.connection-port:focus-visible{outline-offset:0}
+body:not(.is-editing) .connection-port,body:not(.is-editing) .node-add-child{display:none}
+.map-node.connecting-source{outline:2px solid #78965e;outline-offset:4px}
+.map-node.connection-target{outline:2px solid #4c7b37;outline-offset:4px;box-shadow:0 0 0 6px #dfead3}
+.map-node.connection-target .connection-port::before{border-color:#4c7b37;background:#d8e9c9}
+.connectors .connection-ghost{stroke:#5c7c48;stroke-width:2.2;stroke-dasharray:6 5;pointer-events:none}
+body.is-editing .kind-lane,body.is-editing .kind-lane .node-main,body.is-editing .kind-question-detail,body.is-editing .kind-question,body.is-editing .kind-question-detail .node-main{cursor:move}
+body.is-editing .map-node.dragging .node-main{cursor:grabbing}
+.inline-question-input{display:block;width:100%;min-width:0;min-height:34px;margin:0;padding:3px 5px;border:1px solid #96b080;border-radius:5px;outline:none;color:#755925;background:#fff;font:550 18px/1.65 var(--font);resize:none;overflow:hidden;overflow-wrap:anywhere;white-space:pre-wrap;cursor:text;touch-action:auto;user-select:text}
+.inline-question-input:focus-visible{outline:2px solid #dce9d2;outline-offset:1px}
+.kind-question[data-audience="self"] .inline-question-input{color:#35536a}
+.kind-question[data-audience="joint"] .inline-question-input{color:#654f76}
+.kind-question[data-audience="pending"] .inline-question-input{color:#455d6e}
+.kind-question-detail .inline-question-input{color:#3c5531;font-size:17px;font-weight:450;line-height:1.9}
+.node-main:has(.inline-question-input){cursor:default!important}
+.node-main:has(.inline-question-input):hover{background:transparent}
+.edit-connection-mode{display:flex;align-items:center;gap:6px;min-height:38px;margin-left:4px;padding:0 3px 0 7px;color:#718164;font-size:12px;white-space:nowrap}
+.edit-connection-mode select{min-width:69px;min-height:32px;padding:5px 20px 5px 8px;border:1px solid #dbe5d2;border-radius:6px;color:#4b6b3c;background:#f7faf3;font-size:12px;line-height:1.5;cursor:pointer}
+.edit-connection-mode select:hover{border-color:#b8cba7;background:#f0f6e9}
+.edit-manage-connections{color:#718164;font-size:12px}
+@media(max-width:700px){
+ .edit-connection-mode{gap:4px;min-height:36px;margin-left:0;padding-left:5px;font-size:11px}
+ .edit-connection-mode select{min-width:64px;min-height:32px;padding-left:6px;font-size:12px}
+ .edit-toolbar .edit-manage-connections{padding-left:7px;padding-right:7px}
+ .connection-port{width:28px;height:28px}
+ .connection-port[data-port-side="left"]{left:-14px}
+ .connection-port[data-port-side="right"]{right:-14px}
+ .connection-port::before{width:11px;height:11px}
+}
+@media print{.connection-port,.node-add-child{display:none!important}}
+
+.comparison-title{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px}.comparison-link{color:#315537;font-size:12px;text-underline-offset:3px}.comparison-link:focus-visible{outline:2px solid #315537;outline-offset:3px}
+</style></head>
+<body class="board-app">
+<div id="viewport" class="viewport" tabindex="0" aria-label="需求思维导图画布，可拖动平移和滚轮缩放"><div id="world" class="world"><svg id="connectors" class="connectors" aria-hidden="true"></svg><div id="nodes" class="node-layer"></div></div></div>
+<div id="empty-board" class="empty-board" hidden>此模块暂无确认问题</div><header class="board-header"><div class="board-brand"><span class="brand-symbol" id="project-mark"></span><div><div class="comparison-title"><strong class="brand-name" id="project-title"></strong><a class="comparison-link" href="./module-map.html">原模块地图</a></div><span class="brand-subtitle" id="project-subtitle"></span></div></div><label class="module-picker"><span>业务模块</span><select id="module-select" aria-label="切换业务模块"></select></label><div class="header-actions"><button class="icon-btn" data-act="search" title="搜索节点 /" aria-label="搜索节点"></button><button class="icon-btn" data-act="expand" title="展开当前模块的全部分支" aria-label="展开全部分支"></button><button class="icon-btn" data-act="collapse" title="收起分支" aria-label="收起分支"></button><span class="toolbar-divider"></span><button class="text-btn save-btn" data-act="save-menu">保存白板 <span>↗</span></button></div></header>
+<div class="board-controls"><button class="icon-btn" data-act="zoom-out" aria-label="缩小">−</button><button class="zoom-value" data-act="zoom-reset" aria-label="恢复100%阅读字号">100%</button><button class="icon-btn" data-act="zoom-in" aria-label="放大">+</button><span class="toolbar-divider"></span><button class="icon-btn fit-btn" data-act="fit" title="适应画布 · 查看全览" aria-label="适应画布"></button></div>
+<div class="board-hint">拖动画布 · 滚轮缩放 · <span>点击问题展开 · ✎ 记录讨论</span></div><div class="save-indicator"><i></i><span id="save-status">本机已暂存</span></div>
+<section class="popover search-popover" id="search-popover" aria-label="搜索节点" hidden><div class="search-field"><input id="search-input" placeholder="查找确认问题或编号…" autocomplete="off" aria-label="搜索确认问题"><button class="icon-btn" data-act="close-popover" aria-label="关闭搜索">×</button></div><div class="search-results" id="search-results"></div></section>
+<section class="popover save-popover" id="save-popover" aria-label="保存与导入" hidden><div class="popover-title">保存这张白板 <button class="icon-btn" data-act="close-popover" aria-label="关闭保存菜单">×</button></div><button class="menu-button" data-act="export-html"><strong>保存已填写白板</strong><small>包含问题、连线、备注和布局</small></button><button class="menu-button" data-act="export-json"><strong>导出讨论记录</strong><small>包含新增问题和讨论记录，可回传导入</small></button><button class="menu-button" data-act="export-project"><strong>导出当前问题数据</strong><small>包含新增问题和连接关系，供后续整理更新</small></button><button class="menu-button" data-act="export-md"><strong>导出讨论纪要</strong><small>仅导出写过的节点备注</small></button><label class="import-label">导入记录 <input id="import-file" type="file" accept=".json,application/json"></label><div id="import-feedback" role="status"></div><small class="menu-footnote">导入前核对项目与来源版本</small></section>
+<div class="edit-dock" id="edit-dock">
+ <div class="edit-selection" id="edit-selection" hidden aria-label="选中问题的操作"><span class="edit-selection-title" id="edit-selection-title"></span><button class="text-btn" data-edit-act="align-detail" title="只移动具体提问子框，与问题框水平对齐">对齐子框</button><button class="text-btn" data-edit-act="add-child" title="在当前问题旁新增子问题">＋ 子问题</button><button class="text-btn" data-edit-act="modify" title="修改问题、模块与确认方">属性</button><button class="text-btn danger-text" data-edit-act="delete">删除</button></div>
+ <button class="edit-entry" data-act="edit-mode" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M14 5l5 5M4 20l5-1L21 7l-5-5L4 14v6z"/></svg><span>编辑框图</span></button>
+ <div class="edit-toolbar" id="edit-toolbar" hidden aria-label="框图编辑工具" title="双击改字 · 拖动移动"><button class="text-btn edit-primary" data-edit-act="add">＋ 新增问题</button><label class="edit-connection-mode" title="拖动节点两侧的圆点连线；也可以依次点击圆点和目标问题"><span>连线</span><select id="direct-connection-type" aria-label="拖拽连线方式"><option value="related">关联</option><option value="parent">父子</option></select></label><button class="text-btn edit-manage-connections" data-edit-act="connect" title="选择问题或断开已有连线">管理</button><span class="toolbar-divider"></span><button class="icon-btn" data-edit-act="undo" title="撤销 Ctrl+Z" aria-label="撤销" disabled>↶</button><button class="icon-btn" data-edit-act="redo" title="重做 Ctrl+Shift+Z" aria-label="重做" disabled>↷</button><button class="text-btn" data-edit-act="layout">自动整理</button><button class="text-btn edit-finish" data-act="edit-mode">完成编辑</button></div>
+</div>
+<dialog class="edit-dialog" id="question-dialog" aria-labelledby="question-dialog-title">
+ <form id="question-form"><div class="edit-dialog-head"><h2 id="question-dialog-title">新增问题</h2><button type="button" class="icon-btn" data-edit-act="close-dialog" aria-label="关闭">×</button></div>
+ <div class="edit-form-fields"><label class="edit-field">问题标题<input id="question-title" name="title" required maxlength="240" autocomplete="off" placeholder="用一句话概括要确认的事"></label><label class="edit-field">完整提问<textarea id="question-prompt" name="prompt" required maxlength="8000" rows="4" placeholder="写下需要讨论和确认的具体问题"></textarea></label><div class="edit-form-row"><label class="edit-field">业务模块<select id="question-module" name="moduleId" required></select></label><label class="edit-field">确认方<select id="question-audience" name="audience" required><option value="self">我方先核对</option><option value="client">需客户参与确认</option><option value="joint">双方协作</option><option value="pending">待明确分工</option></select></label></div><label class="edit-field">上级问题<select id="question-parent" name="parentId"><option value="">无，作为本模块的独立问题</option></select></label></div>
+ <p class="edit-form-error" id="question-error" role="alert" hidden></p><div class="edit-dialog-footer"><button type="button" class="text-btn" data-edit-act="close-dialog">取消</button><button type="submit" class="edit-submit" id="question-submit">添加问题</button></div></form>
+</dialog>
+<dialog class="edit-dialog" id="connection-dialog" aria-labelledby="connection-dialog-title"><form id="connection-form"><div class="edit-dialog-head"><h2 id="connection-dialog-title">连接问题</h2><button type="button" class="icon-btn" data-edit-act="close-dialog" aria-label="关闭">×</button></div><div class="edit-form-fields"><label class="edit-field">连接方式<select id="connection-type" name="type"><option value="parent">父子关系 · 实线</option><option value="related">问题关联 · 虚线</option></select></label><label class="edit-field"><span id="connection-source-label">上级问题</span><select id="connection-source" name="sourceId" required></select></label><label class="edit-field"><span id="connection-target-label">子问题</span><select id="connection-target" name="targetId" required></select></label></div><p class="edit-form-error" id="connection-error" role="alert" hidden></p><div class="edit-dialog-footer"><button type="button" class="text-btn danger-text" id="connection-remove" data-edit-act="disconnect" disabled>断开连接</button><span class="edit-footer-spacer"></span><button type="button" class="text-btn" data-edit-act="close-dialog">取消</button><button type="submit" class="edit-submit" id="connection-submit">建立连接</button></div></form></dialog>
+<dialog class="edit-dialog edit-dialog-small" id="delete-dialog" aria-labelledby="delete-dialog-title"><form id="delete-form"><div class="edit-dialog-head"><h2 id="delete-dialog-title">删除这个问题？</h2><button type="button" class="icon-btn" data-edit-act="close-dialog" aria-label="关闭">×</button></div><p class="delete-question-title" id="delete-question-title"></p><p class="delete-explanation">只删除当前问题，子问题保留并提升一级。删除后可撤销，备注也会恢复。</p><p class="edit-form-error" id="delete-error" role="alert" hidden></p><div class="edit-dialog-footer"><button type="button" class="text-btn" data-edit-act="close-dialog">取消</button><button type="submit" class="edit-submit edit-danger">删除问题</button></div></form></dialog>
+<div id="toast" class="toast" role="status" hidden></div>
+<script id="project-data" type="application/json">{"schema":"requirements-whiteboard/project-v1","project":{"id":"skyao-shiyan-design","title":"石岩设计方案","subtitle":"SkyAO 斯凯奥 · 模块需求确认白板","date":"2026-11-29","brandMark":"石岩"},"modules":[{"id":"section-customer","title":"客户前台"},{"id":"section-operations","title":"内部业务后台"},{"id":"section-configuration","title":"配置与注册管理"},{"id":"section-runtime","title":"公共运行能力"}],"questions":[{"id":"review-cloud-tools","moduleId":"section-customer","title":"首版云工具覆盖哪些操作？","prompt":"首版是否覆盖从目录选工具、输入文件与参数、提交任务，到查看、编辑和下载结果的完整路径？哪些工具先上线？","audience":"pending"},{"id":"feature-tool-catalog","moduleId":"section-customer","title":"工具目录怎么确认？","prompt":"现有方案中，老师浏览、搜索并选择需要的绘图或数据处理工具。首版放入哪些工具，老师可按哪些信息搜索和选择？ 模块地图列出的主要依赖为云工具配置。","audience":"pending","parentId":"review-cloud-tools"},{"id":"feature-tool-input","moduleId":"section-customer","title":"文件与参数输入怎么确认？","prompt":"现有方案中，老师下载输入模板、上传数据，并填写该工具需要的参数。每种工具要提供什么模板、可上传哪些文件，哪些参数必填？ 模块地图列出的主要依赖为参数注册管理、文件接收与校验。","audience":"pending","parentId":"review-cloud-tools"},{"id":"feature-tool-task-history","moduleId":"section-customer","title":"工具提交与历史怎么确认？","prompt":"现有方案中，老师提交工具任务，并重新打开以前的任务及结果。老师如何提交任务，历史中可重新打开哪些输入及结果版本？ 模块地图列出的主要依赖为任务登记与执行、结果版本管理。","audience":"pending","parentId":"review-cloud-tools"},{"id":"feature-tool-results","moduleId":"section-customer","title":"工具结果展示怎么确认？","prompt":"现有方案中，展示任务产生的表格和图片，提供相应操作入口。结果页要展示哪些表格和图片，可从结果页继续哪些操作？ 模块地图列出的主要依赖为表格读取与筛选、云端绘图执行。","audience":"pending","parentId":"review-cloud-tools"},{"id":"feature-tool-image-edit","moduleId":"section-customer","title":"工具图片编辑怎么确认？","prompt":"现有方案中，老师调整配色、字体、位置、画布尺寸，并保存样式。配色、字体、位置与画布尺寸哪些可改，保存的样式如何再次打开？ 模块地图列出的主要依赖为图片编辑引擎、图形样式保存。","audience":"pending","parentId":"review-cloud-tools"},{"id":"feature-tool-download","moduleId":"section-customer","title":"工具结果下载怎么确认？","prompt":"现有方案中，老师下载图片、表格及关联文件。老师可分别下载哪些图片、表格与关联文件？ 模块地图列出的主要依赖为文件存储与下载。","audience":"pending","parentId":"review-cloud-tools"},{"id":"review-cloud-projects","moduleId":"section-customer","title":"老师在项目里能做哪些事？","prompt":"老师是否可以访问示例和自己获授权的项目、维护研究设计与分析集合、浏览节点结果并提交重分析？哪些操作需要权限或首版限制？","audience":"pending"},{"id":"feature-workflow-catalog","moduleId":"section-customer","title":"流程目录与 Demo怎么确认？","prompt":"现有方案中，老师了解不同云流程，并进入预先填充的示例项目。首版展示哪些流程，点开 Demo 时从哪一版示例数据初始化？ 模块地图列出的主要依赖为流程注册管理、Demo 素材管理。","audience":"pending","parentId":"review-cloud-projects"},{"id":"feature-project-center","moduleId":"section-customer","title":"项目中心怎么确认？","prompt":"现有方案中，老师查看自己有权限访问的项目及其基本情况。老师能看到哪些获授权的项目，列表需要展示哪些基本情况？ 模块地图列出的主要依赖为项目开通、项目访问权限。","audience":"pending","parentId":"review-cloud-projects"},{"id":"feature-project-overview","moduleId":"section-customer","title":"项目概览怎么确认？","prompt":"现有方案中，展示项目名称、类型、参考信息、软件信息和分析说明。项目名称、类型、参考与软件信息、分析说明应展示哪些字段？ 模块地图列出的主要依赖为项目数据管理。","audience":"pending","parentId":"review-cloud-projects"},{"id":"feature-study-design","moduleId":"section-customer","title":"样本与研究设计怎么确认？","prompt":"现有方案中，老师查看或调整样本名称、分组方案及有方向的比较方案。老师能改哪些样本名称、分组或有方向的比较方案，哪些操作要授权？ 模块地图列出的主要依赖为项目数据管理、项目访问权限。","audience":"pending","parentId":"review-cloud-projects"},{"id":"feature-analysis-sets","moduleId":"section-customer","title":"分析集合管理怎么确认？","prompt":"现有方案中，老师将筛选出的基因、蛋白或代谢物保存为集合，供其他节点选用。基因、蛋白和代谢物集合如何从筛选结果保存，哪些节点可选用？ 模块地图列出的主要依赖为表格读取与筛选、项目数据管理。","audience":"pending","parentId":"review-cloud-projects"},{"id":"feature-node-results","moduleId":"section-customer","title":"节点结果浏览怎么确认？","prompt":"现有方案中，老师按照两级目录查看节点中的表格、成品图和渲染图。老师按哪两级目录找到结果，节点如何区分表格、成品图和渲染图？ 模块地图列出的主要依赖为节点注册管理、结果版本管理、文件存储与下载。","audience":"pending","parentId":"review-cloud-projects"},{"id":"feature-result-history","moduleId":"section-customer","title":"历史结果选择怎么确认？","prompt":"现有方案中，老师明确选择某次任务或某批结果，避免混淆新旧内容。老师如何识别和切换历次任务或批次，页面怎样标明当前所选结果？ 模块地图列出的主要依赖为结果版本管理、任务登记与执行。","audience":"pending","parentId":"review-cloud-projects"},{"id":"feature-node-reanalysis","moduleId":"section-customer","title":"单节点重分析怎么确认？","prompt":"现有方案中，老师修改一个节点的输入或参数，提交新的分析任务。哪些节点允许改输入或参数后单独重分析，新结果如何与本次任务对应？ 模块地图列出的主要依赖为参数注册管理、任务登记与执行。","audience":"pending","parentId":"review-cloud-projects"},{"id":"feature-project-reanalysis","moduleId":"section-customer","title":"项目级重分析怎么确认？","prompt":"现有方案中，老师调整研究设计后，提交一组项目分析任务，并保留与原项目的关系。哪些研究设计变更需触发项目级重分析，新一组任务如何保留与原项目的关系？ 模块地图列出的主要依赖为项目数据管理、任务登记与执行、流程注册管理。","audience":"pending","parentId":"review-cloud-projects"},{"id":"review-task-center","moduleId":"section-customer","title":"老师通过哪里查任务？","prompt":"是否提供跨项目任务列表和任务详情？老师可以查看哪些任务、输入、执行状态、失败说明和结果？","audience":"pending"},{"id":"feature-my-tasks","moduleId":"section-customer","title":"我的任务列表怎么确认？","prompt":"现有方案中，老师跨项目查看自己提交的工具、绘图和分析任务。老师可以跨哪些项目查看自己提交的工具、绘图和分析任务？ 模块地图列出的主要依赖为任务登记与执行、项目访问权限。","audience":"pending","parentId":"review-task-center"},{"id":"feature-task-detail","moduleId":"section-customer","title":"任务详情与结果怎么确认？","prompt":"现有方案中，老师查看任务输入、参数、状态、失败说明和结果入口。任务详情应展示哪些输入、参数、状态、失败原因和结果入口？ 模块地图列出的主要依赖为任务状态管理、结果版本管理。","audience":"pending","parentId":"review-task-center"},{"id":"review-reports-deliveries","moduleId":"section-customer","title":"项目结果如何交给老师？","prompt":"老师是否需要在线查看报告、选入图表、导出指定版本的 PDF 或下载整包？首版优先交付哪些路径？","audience":"pending"},{"id":"feature-report-view","moduleId":"section-customer","title":"报告查看怎么确认？","prompt":"现有方案中，老师打开按项目结果生成的报告网页。老师从哪里打开报告网页，打开时采用哪个项目结果版本？ 模块地图列出的主要依赖为报告生成与导出。","audience":"pending","parentId":"review-reports-deliveries"},{"id":"feature-report-inclusion","moduleId":"section-customer","title":"图表收录到报告怎么确认？","prompt":"现有方案中，老师将选定结果及其图形版本放入报告章节。老师如何选定报告章节、结果和图形版本？ 模块地图列出的主要依赖为报告模板管理、结果版本管理、图形样式保存。","audience":"pending","parentId":"review-reports-deliveries"},{"id":"feature-pdf-export","moduleId":"section-customer","title":"PDF 导出怎么确认？","prompt":"现有方案中，老师将指定版本的报告导出为 PDF。如何指定待导出的报告版本，PDF 要保留哪些章节和展示样式？ 模块地图列出的主要依赖为报告生成与导出。","audience":"pending","parentId":"review-reports-deliveries"},{"id":"feature-project-download","moduleId":"section-customer","title":"项目整包下载怎么确认？","prompt":"现有方案中，老师将项目所选交付文件整理成压缩包下载。交付整包纳入哪些所选文件，什么授权条件下可以下载？ 模块地图列出的主要依赖为文件打包、交付发布与授权。","audience":"pending","parentId":"review-reports-deliveries"},{"id":"review-customers-sales","moduleId":"section-operations","title":"哪些业务记录由内部维护？","prompt":"客户、商机、订单与合同是否需要在首版和实际交付项目关联？业务团队需要查询或更新哪些记录？","audience":"pending"},{"id":"feature-customer-records","moduleId":"section-operations","title":"客户档案怎么确认？","prompt":"现有方案中，销售、客服维护老师、单位、课题组、联系人和服务记录。销售和客服分别维护哪些老师、单位、课题组、联系人和服务记录？ 模块地图列出的主要依赖为账号与组织。","audience":"pending","parentId":"review-customers-sales"},{"id":"feature-opportunity","moduleId":"section-operations","title":"需求与商机记录怎么确认？","prompt":"现有方案中，销售记录客户想解决的问题、所需检测及分析服务。商机和服务需求需要记录哪些信息，怎样挂接到客户档案？ 模块地图列出的主要依赖为客户档案。","audience":"pending","parentId":"review-customers-sales"},{"id":"feature-order-contract","moduleId":"section-operations","title":"订单与合同关联怎么确认？","prompt":"现有方案中，业务人员将业务订单、合同和实际交付项目对应起来。订单、合同及交付项目通过哪些信息对应？ 模块地图列出的主要依赖为客户档案、项目开通。","audience":"pending","parentId":"review-customers-sales"},{"id":"review-intake-delivery","moduleId":"section-operations","title":"谁负责需求确认与项目交付？","prompt":"分析需求如何从收集、审批进入项目开通与授权交付？各环节由谁操作，异常由谁跟进？","audience":"pending"},{"id":"feature-analysis-request","moduleId":"section-operations","title":"分析需求单怎么确认？","prompt":"现有方案中，内部人员收集样本、分组、比较目的和特殊分析要求，供生信人员确认。需求表须收集哪些样本、分组、比较目的与特殊分析要求？ 模块地图列出的主要依赖为客户档案、项目数据管理。","audience":"pending","parentId":"review-intake-delivery"},{"id":"feature-delivery-approval","moduleId":"section-operations","title":"需求与交付审批怎么确认？","prompt":"现有方案中，有审批权限的内部人员根据业务需要确认需求、项目配置或交付内容。哪些需求、项目配置或交付内容要审批，由哪些角色参与？ 模块地图列出的主要依赖为分析需求单、角色管理。","audience":"pending","parentId":"review-intake-delivery"},{"id":"feature-project-provision","moduleId":"section-operations","title":"项目开通怎么确认？","prompt":"现有方案中，内部人员选择流程、指定客户并创建项目及文件投递目标。开通时须选择哪个流程、指定哪个客户，并怎样生成文件投递目标？ 模块地图列出的主要依赖为流程注册管理、项目数据管理、项目访问权限。","audience":"pending","parentId":"review-intake-delivery"},{"id":"feature-project-followup","moduleId":"section-operations","title":"项目进度与异常跟进怎么确认？","prompt":"现有方案中，客服查看结果是否到齐、任务是否失败，以及哪些信息待补充。客服怎样辨别文件未到齐、任务失败及信息待补充，哪些情况发通知？ 模块地图列出的主要依赖为任务状态管理、结果版本管理、消息通知。","audience":"pending","parentId":"review-intake-delivery"},{"id":"feature-delivery-release","moduleId":"section-operations","title":"交付发布与授权怎么确认？","prompt":"现有方案中，内部人员决定哪些报告和文件可以向哪些客户开放。内部人员可以向哪些客户开放哪些报告、文件和结果版本？ 模块地图列出的主要依赖为项目访问权限、结果版本管理。","audience":"pending","parentId":"review-intake-delivery"},{"id":"feature-content-maintenance","moduleId":"section-operations","title":"产品与内容维护怎么确认？","prompt":"现有方案中，运营维护产品介绍、工具说明、教程和公告。产品介绍、工具说明、教程和公告由哪些运营角色更新？ 模块地图列出的主要依赖为角色管理。","audience":"pending","parentId":"review-intake-delivery"},{"id":"review-future-operations","moduleId":"section-operations","title":"后续业务范围何时评估？","prompt":"送样物流、结算、发票在模块地图中属于后续范围。何时评估是否纳入，以及由谁补充对应流程与边界？","audience":"pending"},{"id":"review-three-level-registry","moduleId":"section-configuration","title":"参数、节点、流程如何引用？","prompt":"是否采用参数、节点、流程三级注册，并按配置与版本关系生成两级项目目录？哪些登记能力必须先具备？","audience":"pending"},{"id":"feature-parameter-registry","moduleId":"section-configuration","title":"参数注册管理怎么确认？","prompt":"现有方案中，配置人员登记参数名称、代码、填写方式、选项来源、默认值和校验规则。每个参数是否登记名称、代码、填写方式、选项来源、默认值和校验规则？ 模块地图列出的主要依赖为配置与业务数据存储。","audience":"pending","parentId":"review-three-level-registry"},{"id":"feature-node-registry","moduleId":"section-configuration","title":"节点注册管理怎么确认？","prompt":"现有方案中，配置人员配置结果项、文件要求、绘图来源、重分析入口及参数引用。节点怎样登记结果项、文件要求、绘图来源、重分析入口和参数引用？ 模块地图列出的主要依赖为参数注册管理、脚本与执行入口库、文件格式约定。","audience":"pending","parentId":"review-three-level-registry"},{"id":"feature-workflow-registry","moduleId":"section-configuration","title":"流程注册管理怎么确认？","prompt":"现有方案中，配置人员组合一级目录与二级节点，保存顺序、引用版本和流程说明。流程怎样安排一级目录和二级节点，如何保存顺序、引用版本和说明？ 模块地图列出的主要依赖为节点注册管理。","audience":"pending","parentId":"review-three-level-registry"},{"id":"review-resource-configuration","moduleId":"section-configuration","title":"哪些资源需要独立登记？","prompt":"工具配置、执行入口、文件格式、报告模板和 Demo 素材分别需要登记什么，谁负责维护？","audience":"pending"},{"id":"feature-tool-config","moduleId":"section-configuration","title":"云工具配置怎么确认？","prompt":"现有方案中，配置人员将工具名称、输入要求、参数和执行入口组合成可使用的工具。一个云工具要怎样组合名称、输入要求、参数和执行入口？ 模块地图列出的主要依赖为参数注册管理、脚本与执行入口库。","audience":"pending","parentId":"review-resource-configuration"},{"id":"feature-entry-registry","moduleId":"section-configuration","title":"脚本与执行入口库怎么确认？","prompt":"现有方案中，生信公司登记云端绘图脚本、分析脚本或本地任务入口，注明输入、输出和版本。云端绘图、分析脚本及本地任务入口需提供哪些输入、输出和版本约定？ 模块地图列出的主要依赖为文件格式约定、配置与业务数据存储。","audience":"pending","parentId":"review-resource-configuration"},{"id":"feature-file-format","moduleId":"section-configuration","title":"文件格式约定怎么确认？","prompt":"现有方案中，配置人员定义表格必需列、数据类型和多文件关系，供上传和执行时校验。哪些文件格式要定义必需列、类型和多文件关系，何时执行校验？ 模块地图列出的主要依赖为配置与业务数据存储。","audience":"pending","parentId":"review-resource-configuration"},{"id":"feature-report-templates","moduleId":"section-configuration","title":"报告模板管理怎么确认？","prompt":"现有方案中，配置人员配置报告章节、说明文字、结果引用位置和导出样式。报告模板怎样配置章节、说明、结果引用位置与导出样式？ 模块地图列出的主要依赖为节点注册管理、配置与业务数据存储。","audience":"pending","parentId":"review-resource-configuration"},{"id":"feature-demo-assets","moduleId":"section-configuration","title":"Demo 素材管理怎么确认？","prompt":"现有方案中，配置人员保存示例项目使用的文件和版本，供 Demo 初始化。Demo 初始化需要哪些示例文件，如何引用确定的版本？ 模块地图列出的主要依赖为流程注册管理、文件存储与下载。","audience":"pending","parentId":"review-resource-configuration"},{"id":"review-identity-access","moduleId":"section-runtime","title":"谁能在项目里做什么？","prompt":"账号、组织和角色如何决定项目访问权限？哪些查看、修改、提交与下载操作需要分别授权？","audience":"pending"},{"id":"feature-accounts","moduleId":"section-runtime","title":"账号与组织怎么确认？","prompt":"现有方案中，平台管理登录账号及其所属课题组、单位或内部组织。登录账号可归属哪些课题组、单位或内部组织？ 模块地图列出的主要依赖为配置与业务数据存储。","audience":"pending","parentId":"review-identity-access"},{"id":"feature-roles","moduleId":"section-runtime","title":"角色管理怎么确认？","prompt":"现有方案中，管理员区分老师、销售、客服、生信、运营和管理员的职责权限。老师、销售、客服、生信、运营和管理员分别分配哪些职责权限？ 模块地图列出的主要依赖为账号与组织。","audience":"pending","parentId":"review-identity-access"},{"id":"feature-project-access","moduleId":"section-runtime","title":"项目访问权限怎么确认？","prompt":"现有方案中，平台控制谁可以查看项目、提交任务、修改设置及下载交付文件。项目查看、提交任务、改设置和下载分别向哪些用户授权？ 模块地图列出的主要依赖为账号与组织、角色管理。","audience":"pending","parentId":"review-identity-access"},{"id":"review-project-results-files","moduleId":"section-runtime","title":"项目数据与文件如何归档？","prompt":"项目对象、节点结果版本、文件接收校验、存储与下载分别保留什么信息？要怎样定位每批结果？","audience":"pending"},{"id":"feature-project-data","moduleId":"section-runtime","title":"项目数据管理怎么确认？","prompt":"现有方案中，平台保存实际项目的样本、分组、比较方案、集合及模板引用。项目要保留哪些样本、分组、比较方案、分析集合及模板引用？ 模块地图列出的主要依赖为配置与业务数据存储。","audience":"pending","parentId":"review-project-results-files"},{"id":"feature-file-intake","moduleId":"section-runtime","title":"文件接收与校验怎么确认？","prompt":"现有方案中，平台接收本地文件和 Manifest，检查目标、格式、大小、摘要及重复投送。本地投送的 Manifest 与文件怎样校验目标、格式、大小、摘要和重复投送？ 模块地图列出的主要依赖为文件格式约定、项目访问权限。","audience":"pending","parentId":"review-project-results-files"},{"id":"feature-result-versions","moduleId":"section-runtime","title":"结果版本管理怎么确认？","prompt":"现有方案中，平台将结果绑定到项目节点和结果项，保存历史及当前展示选择。结果如何绑定项目节点和结果项，怎样保留历史及当前展示选择？ 模块地图列出的主要依赖为项目数据管理、配置与业务数据存储。","audience":"pending","parentId":"review-project-results-files"},{"id":"feature-file-storage","moduleId":"section-runtime","title":"文件存储与下载怎么确认？","prompt":"现有方案中，平台保存实际表格、图片和交付文件，并提供受控读取与下载。实际表格、图片与交付文件如何受控读取和下载？ 模块地图列出的主要依赖为项目访问权限。","audience":"pending","parentId":"review-project-results-files"},{"id":"feature-file-bundling","moduleId":"section-runtime","title":"文件打包怎么确认？","prompt":"现有方案中，平台根据项目交付清单生成压缩包，并提供下载。交付清单怎样生成压缩包，如何关联结果版本？ 模块地图列出的主要依赖为文件存储与下载、结果版本管理。","audience":"pending","parentId":"review-project-results-files"},{"id":"feature-table-reading","moduleId":"section-runtime","title":"表格读取与筛选怎么确认？","prompt":"现有方案中，平台解析结果表，支持浏览、排序、筛选和集合提取。哪些类型的结果表需要支持浏览、排序、筛选和集合提取？ 模块地图列出的主要依赖为文件格式约定、文件存储与下载。","audience":"pending","parentId":"review-project-results-files"},{"id":"review-scripts-graphics","moduleId":"section-runtime","title":"哪些能力由绘图和编辑共用？","prompt":"云端绘图、图片编辑和样式保存如何协作？工具入口和项目节点应共用哪些能力、各自保留哪些设置？","audience":"pending"},{"id":"feature-plot-execution","moduleId":"section-runtime","title":"云端绘图执行怎么确认？","prompt":"现有方案中，平台根据上传的数据及登记的脚本生成图片，并登记输出。云端如何引用已登记脚本读取上传数据、生成图片并登记输出？ 模块地图列出的主要依赖为脚本与执行入口库、文件存储与下载、任务登记与执行。","audience":"pending","parentId":"review-scripts-graphics"},{"id":"feature-image-engine","moduleId":"section-runtime","title":"图片编辑引擎怎么确认？","prompt":"现有方案中，绘图编辑入口通过该引擎修改图片的配色、字体、位置和画布尺寸等属性。引擎需要支持配色、字体、位置和画布尺寸等哪些编辑属性？ 内部依赖留待引擎设计展开。","audience":"pending","parentId":"review-scripts-graphics"},{"id":"feature-style-versions","moduleId":"section-runtime","title":"图形样式保存怎么确认？","prompt":"现有方案中，平台保存绘图或编辑设置，使使用者重新打开时能够恢复指定样式版本。绘图或编辑设置如何保存成样式版本，并在重开时恢复？ 模块地图列出的主要依赖为图片编辑引擎、结果版本管理。","audience":"pending","parentId":"review-scripts-graphics"},{"id":"review-tasks-local","moduleId":"section-runtime","title":"任务从提交到回传怎样流转？","prompt":"云端执行与下发本地如何分工？任务登记、回传、状态管理以及异步排队各需要哪些可验证的行为？","audience":"pending"},{"id":"feature-task-execution","moduleId":"section-runtime","title":"任务登记与执行怎么确认？","prompt":"现有方案中，平台保存一次操作的输入、参数和执行入口，组织云端执行或下发本地。一次任务登记哪些输入、参数和入口，何时在云端执行或下发本地？ 模块地图列出的主要依赖为脚本与执行入口库、配置与业务数据存储。","audience":"pending","parentId":"review-tasks-local"},{"id":"feature-local-bridge","moduleId":"section-runtime","title":"本地通信适配怎么确认？","prompt":"现有方案中，平台将云端任务传给本地服务器，并接收任务关联信息、状态和结果。云端怎样传递任务，本地如何回传任务关联信息、状态和结果？ 模块地图列出的主要依赖为任务登记与执行、文件接收与校验。","audience":"pending","parentId":"review-tasks-local"},{"id":"feature-task-status","moduleId":"section-runtime","title":"任务状态管理怎么确认？","prompt":"现有方案中，平台记录待处理、执行中、成功和失败，为相关人员提供状态与错误说明。待处理、执行中、成功和失败分别怎样记录，错误信息如何呈现？ 模块地图列出的主要依赖为任务登记与执行。","audience":"pending","parentId":"review-tasks-local"},{"id":"feature-task-scheduling","moduleId":"section-runtime","title":"任务排队与调度怎么确认？","prompt":"现有方案中，平台在需要异步处理时管理等待执行的任务与资源使用。哪些执行场景需要异步排队，如何约束资源使用？ 模块地图列出的主要依赖为任务登记与执行。","audience":"pending","parentId":"review-tasks-local"},{"id":"review-reporting-operations","moduleId":"section-runtime","title":"上线时需要哪些平台保障？","prompt":"报告生成、消息通知、操作记录、结构化存储、运行维护与备份分别需要覆盖哪些首版场景？","audience":"pending"},{"id":"feature-report-generation","moduleId":"section-runtime","title":"报告生成与导出怎么确认？","prompt":"现有方案中，平台根据模板和指定结果版本生成报告网页及 PDF。报告网页与 PDF 如何引用同一模板和指定的结果版本？ 模块地图列出的主要依赖为报告模板管理、结果版本管理、文件存储与下载。","audience":"pending","parentId":"review-reporting-operations"},{"id":"feature-notifications","moduleId":"section-runtime","title":"消息通知怎么确认？","prompt":"现有方案中，平台向相关人员提示任务完成、执行失败或交付已发布。任务完成、失败和发布交付时分别通知哪些人？ 模块地图列出的主要依赖为任务状态管理、交付发布与授权。","audience":"pending","parentId":"review-reporting-operations"},{"id":"feature-audit-log","moduleId":"section-runtime","title":"操作记录怎么确认？","prompt":"现有方案中，平台记录谁修改配置、提交任务、发布报告或调整授权。修改配置、提交任务、发布报告及调整授权各需记录哪些信息？ 模块地图列出的主要依赖为账号与组织、配置与业务数据存储。","audience":"pending","parentId":"review-reporting-operations"},{"id":"feature-structured-storage","moduleId":"section-runtime","title":"配置与业务数据存储怎么确认？","prompt":"现有方案中，平台保存参数、节点、流程、项目、任务及文件归属等结构化记录。参数、节点、流程、项目、任务和文件归属分别需要保留哪些结构化记录？ 技术选型留待实现设计展开。","audience":"pending","parentId":"review-reporting-operations"},{"id":"feature-operations-backup","moduleId":"section-runtime","title":"运行维护与备份怎么确认？","prompt":"现有方案中，运维人员管理必要日志、数据备份、恢复和服务异常。需要哪些日志、备份、恢复和服务异常处理能力？ 模块地图列出的主要依赖为配置与业务数据存储、文件存储与下载。","audience":"pending","parentId":"review-reporting-operations"}],"meta":{"projectId":"skyao-shiyan-design","sourceHash":"1e01723266e47519e7840055d099745b8a92515480e806d59594676e435e7896","skillVersion":"1.2.4"},"relations":[{"id":"link-project-provision-order-contract","sourceId":"feature-project-provision","targetId":"feature-order-contract","label":"现有依赖 · 项目开通支撑订单与合同关联"},{"id":"link-customer-records-analysis-request","sourceId":"feature-customer-records","targetId":"feature-analysis-request","label":"现有依赖 · 客户档案支撑分析需求单"},{"id":"link-entry-registry-node-registry","sourceId":"feature-entry-registry","targetId":"feature-node-registry","label":"现有依赖 · 脚本与执行入口库支撑节点注册管理"},{"id":"link-file-format-node-registry","sourceId":"feature-file-format","targetId":"feature-node-registry","label":"现有依赖 · 文件格式约定支撑节点注册管理"},{"id":"link-parameter-registry-tool-config","sourceId":"feature-parameter-registry","targetId":"feature-tool-config","label":"现有依赖 · 参数注册管理支撑云工具配置"},{"id":"link-node-registry-report-templates","sourceId":"feature-node-registry","targetId":"feature-report-templates","label":"现有依赖 · 节点注册管理支撑报告模板管理"},{"id":"link-workflow-registry-demo-assets","sourceId":"feature-workflow-registry","targetId":"feature-demo-assets","label":"现有依赖 · 流程注册管理支撑Demo 素材管理"},{"id":"link-structured-storage-accounts","sourceId":"feature-structured-storage","targetId":"feature-accounts","label":"现有依赖 · 配置与业务数据存储支撑账号与组织"},{"id":"link-structured-storage-project-data","sourceId":"feature-structured-storage","targetId":"feature-project-data","label":"现有依赖 · 配置与业务数据存储支撑项目数据管理"},{"id":"link-project-access-file-intake","sourceId":"feature-project-access","targetId":"feature-file-intake","label":"现有依赖 · 项目访问权限支撑文件接收与校验"},{"id":"link-structured-storage-result-versions","sourceId":"feature-structured-storage","targetId":"feature-result-versions","label":"现有依赖 · 配置与业务数据存储支撑结果版本管理"},{"id":"link-project-access-file-storage","sourceId":"feature-project-access","targetId":"feature-file-storage","label":"现有依赖 · 项目访问权限支撑文件存储与下载"},{"id":"link-file-storage-plot-execution","sourceId":"feature-file-storage","targetId":"feature-plot-execution","label":"现有依赖 · 文件存储与下载支撑云端绘图执行"},{"id":"link-task-execution-plot-execution","sourceId":"feature-task-execution","targetId":"feature-plot-execution","label":"现有依赖 · 任务登记与执行支撑云端绘图执行"},{"id":"link-result-versions-style-versions","sourceId":"feature-result-versions","targetId":"feature-style-versions","label":"现有依赖 · 结果版本管理支撑图形样式保存"},{"id":"link-structured-storage-task-execution","sourceId":"feature-structured-storage","targetId":"feature-task-execution","label":"现有依赖 · 配置与业务数据存储支撑任务登记与执行"},{"id":"link-file-intake-local-bridge","sourceId":"feature-file-intake","targetId":"feature-local-bridge","label":"现有依赖 · 文件接收与校验支撑本地通信适配"},{"id":"link-result-versions-report-generation","sourceId":"feature-result-versions","targetId":"feature-report-generation","label":"现有依赖 · 结果版本管理支撑报告生成与导出"},{"id":"link-file-storage-report-generation","sourceId":"feature-file-storage","targetId":"feature-report-generation","label":"现有依赖 · 文件存储与下载支撑报告生成与导出"},{"id":"link-task-status-notifications","sourceId":"feature-task-status","targetId":"feature-notifications","label":"现有依赖 · 任务状态管理支撑消息通知"},{"id":"link-accounts-audit-log","sourceId":"feature-accounts","targetId":"feature-audit-log","label":"现有依赖 · 账号与组织支撑操作记录"},{"id":"link-file-storage-operations-backup","sourceId":"feature-file-storage","targetId":"feature-operations-backup","label":"现有依赖 · 文件存储与下载支撑运行维护与备份"}]}</script><script id="saved-state" type="application/json">{}</script><script>(() => {
+'use strict';
+const originalHTML='<!doctype html>\n'+document.documentElement.outerHTML;
+const clone=v=>JSON.parse(JSON.stringify(v));
+const BASE=JSON.parse(document.getElementById('project-data').textContent), D=clone(BASE), PROJECT=D.project;
+const $=(q,r=document)=>r.querySelector(q), $$=(q,r=document)=>[...r.querySelectorAll(q)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const arr=v=>Array.isArray(v)?v:[], by=(a,id)=>a.find(x=>x.id===id), text=v=>Array.isArray(v)?v.map(text).join('\n'):v&&typeof v==='object'?JSON.stringify(v,null,2):String(v??'');
+const SCHEMA='requirements-whiteboard/state-v2', OLD_SCHEMA='requirements-whiteboard/state-v1', HASH=D.meta.sourceHash, KEY=SCHEMA+':'+PROJECT.id+':'+HASH;
+const firstModule=D.modules[0].id;
+const fileStem=(PROJECT.title+'_需求白板'+(PROJECT.date?'_'+PROJECT.date.replaceAll('-',''):'' )).replace(/[\\/:*?"<>|]/g,'_').slice(0,100);
+document.title=PROJECT.title+' · '+(PROJECT.subtitle||'需求确认白板');
+$('#project-title').textContent=PROJECT.title;$('#project-title').title=PROJECT.title;$('#project-subtitle').textContent=PROJECT.subtitle||'需求确认白板';
+const mark=PROJECT.brandMark||Array.from(PROJECT.title)[0]||'P';$('#project-mark').textContent=mark;$('#project-mark').style.fontSize=Math.min(29,44/Array.from(mark).length)+'px';
+const baseGraph=()=>({questions:clone(BASE.questions),relations:clone(BASE.relations||[]),offsets:{}});
+const blank=()=>({schema:SCHEMA,projectId:PROJECT.id,sourceHash:HASH,updatedAt:0,layoutVersion:6,focusModule:firstModule,notes:{},expanded:['m-'+firstModule+'-self','m-'+firstModule+'-client','m-'+firstModule+'-pending'],camera:null,layoutPositions:{},manualOverlaps:[],graph:baseGraph()});
+let state=blank(), storageOK=true, nodes=new Map(), selected='m-'+firstModule+'-self', editing=null, camera={x:innerWidth/2,y:innerHeight/2,z:1}, positions=new Map(), sizes=new Map(), visible=[], paintedZoom=null, toastTimer, pendingImport=null, spaceDown=false;
+const badKey=k=>['__proto__','constructor','prototype'].includes(k);
+function valid(v){return v&&v.projectId===PROJECT.id&&v.sourceHash===HASH&&[SCHEMA,OLD_SCHEMA].includes(v.schema);}
+function roleOf(q){return q.audience==='joint'?'client':q.audience;}
+function validateGraph(g){
+ if(!g||typeof g!=='object'||!Array.isArray(g.questions)||g.questions.length>10000||!Array.isArray(g.relations)||g.relations.length>20000)throw Error('框图数据格式不正确');
+ const ids=new Set([PROJECT.id,...D.modules.map(m=>m.id)]), qs=new Map(), idOK=id=>typeof id==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(id)&&!badKey(id.toLowerCase());
+ const field=(value,limit,label)=>{if(typeof value!=='string'||!value.trim()||Array.from(value).length>limit||value.includes('\0'))throw Error(label+'为空或过长');return value;};
+ const questions=g.questions.map(q=>{if(!q||!idOK(q.id)||ids.has(q.id))throw Error('问题编号重复或不合法');ids.add(q.id);if(!D.modules.some(m=>m.id===q.moduleId))throw Error('问题所属模块不存在');if(!['self','client','joint','pending'].includes(q.audience))throw Error('请选择确认归属');const out={id:q.id,moduleId:q.moduleId,title:field(q.title,240,'问题标题'),prompt:field(q.prompt,8000,'完整提问'),audience:q.audience};if(q.parentId!==undefined){if(!idOK(q.parentId))throw Error('父问题编号不正确');out.parentId=q.parentId;}qs.set(q.id,out);return out;});
+ for(const q of questions){let p=q;const seen=new Set([q.id]);while(p.parentId){const parent=qs.get(p.parentId);if(!parent)throw Error('父问题不存在');if(parent.moduleId!==q.moduleId||roleOf(parent)!==roleOf(q))throw Error('父子问题须在同一模块、同一确认侧；跨侧请使用关联线');if(seen.has(parent.id))throw Error('不能把问题连接到自己或自己的子问题');seen.add(parent.id);if(seen.size>32)throw Error('问题层级不能超过32层');p=parent;}}
+ const pairs=new Set();const relations=g.relations.map(r=>{if(!r||!idOK(r.id)||ids.has(r.id))throw Error('连接编号重复或不合法');ids.add(r.id);const a=qs.get(r.sourceId),b=qs.get(r.targetId);if(!a||!b||a.id===b.id)throw Error('连线必须连接两个不同的现有问题');if(a.moduleId!==b.moduleId)throw Error('请在同一模块内连接问题');const pair=[a.id,b.id].sort().join('|');if(pairs.has(pair))throw Error('这两个问题之间已有一条关联线');pairs.add(pair);const out={id:r.id,sourceId:a.id,targetId:b.id};if(r.label!==undefined&&r.label!=='')out.label=field(r.label,240,'连线说明');return out;});
+ const offsets={};if(g.offsets!==undefined){if(!g.offsets||typeof g.offsets!=='object'||Array.isArray(g.offsets))throw Error('节点位置格式不正确');for(const [id,p] of Object.entries(g.offsets)){if(!/^(q-|detail-|m-)[A-Za-z0-9_-]+$/.test(id)||!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||Math.abs(p.x)>1000000||Math.abs(p.y)>1000000)throw Error('节点位置不合法');offsets[id]={x:p.x,y:p.y};}}
+ return {questions,relations,offsets};
+}
+function normalize(v){const out=blank();out.updatedAt=Number(v.updatedAt)||0;out.layoutVersion=Number(v.layoutVersion)||0;out.focusModule=D.modules.some(m=>m.id===v.focusModule)?v.focusModule:firstModule;
+ for(const [k,r] of Object.entries(v.notes||{})){if(badKey(k)||!r||typeof r!=='object')continue;out.notes[k]={text:String(r.text||''),status:['open','recorded','agree','followup','disagree'].includes(r.status)?r.status:'open',updatedAt:Number(r.updatedAt)||0};}
+ out.expanded=arr(v.expanded).filter(x=>typeof x==='string').slice(0,20000);
+ if(v.layoutPositions!==undefined){if(!v.layoutPositions||typeof v.layoutPositions!=='object'||Array.isArray(v.layoutPositions))throw Error('保存的节点位置格式不正确');for(const [id,p] of Object.entries(v.layoutPositions)){if(!/^(q-|detail-|m-)[A-Za-z0-9_-]+$/.test(id)||!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||Math.abs(p.x)>1000000||Math.abs(p.y)>1000000)throw Error('保存的节点位置不合法');out.layoutPositions[id]={x:p.x,y:p.y};}}
+
+ if(v.manualOverlaps!==undefined){if(!Array.isArray(v.manualOverlaps)||v.manualOverlaps.length>20000)throw Error('手动布局格式不正确');out.manualOverlaps=v.manualOverlaps.map(r=>{if(!r||!['a','b'].every(k=>typeof r[k]==='string'&&/^(q-|detail-|m-)[A-Za-z0-9_-]+$/.test(r[k]))||!['dx','dy','aw','ah','bw','bh'].every(k=>Number.isFinite(r[k])&&Math.abs(r[k])<=2000000)||['aw','ah','bw','bh'].some(k=>r[k]<=0))throw Error('手动布局格式不正确');return Object.fromEntries(['a','b','dx','dy','aw','ah','bw','bh'].map(k=>[k,r[k]]));});}
+ if(v.camera&&['x','y','z'].every(k=>Number.isFinite(v.camera[k])))out.camera={x:v.camera.x,y:v.camera.y,z:Math.max(.08,Math.min(4,v.camera.z))};if(v.schema===SCHEMA)out.graph=validateGraph(v.graph);return out;
+}
+try{const embedded=JSON.parse($('#saved-state').textContent||'{}');if(valid(embedded))state=normalize(embedded);for(const key of [OLD_SCHEMA+':'+PROJECT.id+':'+HASH,KEY]){const local=JSON.parse(localStorage.getItem(key)||'null');if(valid(local)&&Number(local.updatedAt)>state.updatedAt){const next=normalize(local);if(local.schema===OLD_SCHEMA){state.notes={...state.notes,...next.notes};state.updatedAt=next.updatedAt;}else state=next;}}}catch(e){storageOK=false;}
+let editMode=false,undoStack=[],redoStack=[],inlineEdit=null,connectionType='related',connectionDraft=null;
+function syncGraph(){D.questions=state.graph.questions;D.relations=state.graph.relations;}
+syncGraph();
+let expanded=new Set(state.expanded);
+const icons={search:'M21 21l-5-5 M10 3a7 7 0 100 14 7 7 0 000-14',collapse:'M8 3v5H3 M16 21v-5h5 M8 8L3 3 M16 16l5 5',fit:'M8 3H3v5 M16 3h5v5 M3 16v5h5 M21 16v5h-5',note:'M15 4l5 5 M4 20l4-1L21 6l-5-5L3 14l-1 7z',arrow:'M5 12h14 M13 6l6 6-6 6',plus:'M5 12h14 M12 5v14',minus:'M5 12h14',link:'M10 13a5 5 0 007 0l4-4a5 5 0 00-7-7l-2 2 M14 11a5 5 0 00-7 0l-4 4a5 5 0 007 7l2-2'};
+function icon(name,size=18){return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name]||icons.plus}"/></svg>`;}
+icons.expand='M3 8V3h5 M21 16v5h-5 M3 3l5 5 M21 21l-5-5';
+$('[data-act="search"]').innerHTML=icon('search');$('[data-act="expand"]').innerHTML=icon('expand');$('[data-act="collapse"]').innerHTML=icon('collapse');$('[data-act="fit"]').innerHTML=icon('fit');
+function add(id,title,kind,parent=null,extra={}){const n={id,title,kind,parent,children:[],noteKey:kind+'/'+id,...extra};nodes.set(id,n);if(parent)nodes.get(parent).children.push(id);return n;}
+const roleLabels={client:'需客户参与确认',self:'我方先核对',joint:'双方协作',pending:'待明确分工'};
+function build(){nodes=new Map();D.modules.forEach(m=>{for(const role of ['self','client','pending']){const qs=D.questions.filter(q=>q.moduleId===m.id&&roleOf(q)===role);if(!qs.length)continue;const lid='m-'+m.id+'-'+role,color=role==='self'?'#7891a2':role==='pending'?'#7d8791':'#b39968';add(lid,roleLabels[role],'lane',null,{audience:role,meta:qs.length+' 项问题',moduleId:m.id,color,noteKey:'lane/'+m.id+'/'+role});
+ const append=(q,parent)=>{const id='q-'+q.id;add(id,q.title,'question',parent,{meta:q.id,noteKey:'question/'+q.id,businessId:q.id,audience:q.audience,moduleId:m.id,color});add('detail-'+q.id,q.prompt,'question-detail',id,{moduleId:m.id,color,noteKey:'detail/'+q.id});qs.filter(c=>c.parentId===q.id).forEach(c=>append(c,id));};qs.filter(q=>!q.parentId).forEach(q=>append(q,lid));}});}
+function activeRoots(){return ['self','client','pending'].map(role=>'m-'+state.focusModule+'-'+role).filter(id=>nodes.has(id));}
+function migrateLayout(){
+ if(state.layoutVersion===6)return;
+ // v5 cached automatic avoidance as absolute positions, even in reading mode.
+ // Preserve coordinates with an explicit drag offset; discard only automatic caches.
+ for(const id of Object.keys(state.layoutPositions)){const o=state.graph.offsets[id];if(!o||!o.x&&!o.y)delete state.layoutPositions[id];}
+ expanded=new Set([...expanded].filter(id=>nodes.has(id)));
+ if(state.layoutVersion<5){for(const n of nodes.values())if(n.kind==='lane')expanded.add(n.id);state.camera=null;}
+ state.layoutVersion=6;
+}
+function homeModule(id){return nodes.get(id)?.moduleId||firstModule;}
+function focusModule(id){if(!D.modules.some(m=>m.id===id)||!finishInlineEdit(true))return;cancelConnection();state.focusModule=id;selected=activeRoots()[0];editing=null;activeRoots().forEach(r=>expanded.add(r));render();fit(visible,true);persist();}
+function updateContext(){const el=$('#module-select');if(!el.options.length)el.innerHTML=D.modules.map(m=>`<option value="${m.id}">${esc(m.title)}</option>`).join('');el.value=state.focusModule;}
+function note(n){return state.notes[n.noteKey]||{text:'',status:'open'};}
+const statusNames={open:'待讨论',recorded:'已记录',agree:'本轮理解一致',followup:'待补充',disagree:'存在分歧'};
+function hasNote(n){const r=note(n);return !!r.text||r.status!=='open';}
+function viewExpanded(id){return expanded.has(id);}
+function walk(id){if(!id)return activeRoots().flatMap(r=>walk(r));const out=[id];if(expanded.has(id))nodes.get(id).children.forEach(c=>out.push(...walk(c)));return out;}
+function width(n){const base=({lane:248,question:340,'question-detail':460})[n.kind]||340;return editing===n.id||hasNote(n)?Math.max(base,340):base;}
+function nodeHTML(n){const r=note(n),isEditing=editing===n.id,showNote=isEditing||hasNote(n),hasChildren=!!(n.children.length||n.body);
+ return `<article class="map-node kind-${n.kind} ${selected===n.id?'selected':''} ${viewExpanded(n.id)?'expanded':''} ${showNote?'has-note':''}" data-id="${esc(n.id)}" data-node-id="${esc(n.id)}" data-kind="${n.kind}" ${n.parent?`data-parent-id="${esc(n.parent)}"`:''} ${n.audience?`data-audience="${n.audience}"`:''} ${n.moduleId?`data-module="${esc(n.moduleId)}"`:''} ${n.businessId?`data-business-id="${esc(n.businessId)}"`:''} style="width:${width(n)}px;--branch:${n.color}"><div class="node-top"><button class="node-main" data-act="node" data-id="${esc(n.id)}" ${hasChildren?`aria-expanded="${viewExpanded(n.id)}"`:''}><span class="node-mark">${n.kind==='root'?'S.':n.kind==='reference'?icon('link',15):n.kind==='question'?'?':n.kind==='module'?'<i></i>':''}</span><span class="node-copy">${n.meta?`<small class="node-meta">${esc(n.meta)}</small>`:''}<strong class="node-title">${esc(n.title)}</strong></span></button><div class="node-actions"><button class="note-toggle ${showNote?'has-content':''}" data-act="note" data-id="${esc(n.id)}" title="备注讨论结果" aria-label="备注：${esc(n.title)}">${icon('note',15)}</button>${hasChildren?`<button class="node-toggle" data-act="toggle" data-id="${esc(n.id)}" title="${viewExpanded(n.id)?'收起':'展开'}分支" aria-label="${viewExpanded(n.id)?'收起':'展开'}：${esc(n.title)}">${viewExpanded(n.id)?'−':(n.children.length||'+')}</button>`:n.target?`<button class="node-toggle" data-act="jump" data-id="${esc(n.target)}" aria-label="定位原节点">↗</button>`:''}</div></div>${n.kind==='question'?`<div class="node-footer"><span class="audience-tag" data-audience="${n.audience}">${roleLabels[n.audience]}</span>${editMode?`<button class="node-add-child" data-act="add-child" data-id="${esc(n.id)}" title="新增子问题" aria-label="新增子问题：${esc(n.title)}">${icon('plus',17)}</button>`:''}</div>${editMode?['left','right'].map(side=>`<button class="connection-port" data-port-id="${esc(n.businessId)}" data-port-side="${side}" title="拖动连线，或点击后选择目标问题" aria-label="从${esc(n.title)}连接问题"></button>`).join(''):''}`:''}${n.sourceState?`<span class="source-status">${esc(n.sourceState)}</span>`:''}${n.body&&viewExpanded(n.id)?`<div class="node-body">${esc(n.body)}</div>`:''}${showNote?`<div class="node-note ${isEditing?'editing':''}"><div class="note-head">${isEditing?`<select class="note-status" data-note-status="${esc(n.id)}" aria-label="讨论状态">${Object.entries(statusNames).map(([k,v])=>`<option value="${k}" ${r.status===k?'selected':''}>${v}</option>`).join('')}</select><button class="note-done" data-act="note-done" data-id="${esc(n.id)}">完成</button>`:`<span class="note-status-label">${esc(statusNames[r.status])}</span><button class="note-done" data-act="note" data-id="${esc(n.id)}">编辑</button>`}</div>${isEditing?`<textarea class="note-input" data-note-id="${esc(n.id)}" aria-label="${esc(n.title)}的讨论备注" placeholder="在这里记录讨论结果…">${esc(r.text)}</textarea>`:`<button class="note-preview" data-act="note" data-id="${esc(n.id)}">${esc(r.text||'添加讨论内容…')}</button>`}</div>`:''}</article>`;
+}
+function measureNodes(){sizes=new Map(visible.map(id=>{const r=$(`[data-node-id="${id}"]`).getBoundingClientRect();return [id,{w:r.width/camera.z,h:r.height/camera.z}];}));}
+function render(anchor=selected){updateContext();const old=positions.get(anchor);visible=walk();$('#empty-board').hidden=visible.length>0;$('#nodes').innerHTML=visible.map(id=>nodeHTML(nodes.get(id))).join('');$('#nodes').style.zoom=String(camera.z);$$('.note-input').forEach(autoHeight);measureNodes();layout();if(old&&positions.has(anchor)){const p=positions.get(anchor);camera.x+=(old.x-p.x)*camera.z;camera.y+=(old.y-p.y)*camera.z;}transform();emitChange();}
+function layout(){positions=new Map();const span=new Map(),gap=24,hgap=68;
+ const measure=id=>{const n=nodes.get(id),kids=expanded.has(id)?n.children:[];const v=Math.max(sizes.get(id).h,kids.reduce((v,c)=>v+measure(c),0)+Math.max(0,kids.length-1)*gap);span.set(id,v);return v;};
+ const place=(id,x,top,dir)=>{const n=nodes.get(id),size=sizes.get(id),height=span.get(id);positions.set(id,{x,y:top+(height-size.h)/2,w:size.w,h:size.h,dir});if(expanded.has(id)){let cy=top;const sum=n.children.reduce((v,c)=>v+span.get(c),0)+Math.max(0,n.children.length-1)*gap;cy+=(height-sum)/2;for(const cid of n.children){const csize=sizes.get(cid);place(cid,dir>0?x+size.w+hgap:x-hgap-csize.w,cy,dir);cy+=span.get(cid)+gap;}}};
+ const roots=activeRoots();roots.forEach(measure);const primary=roots.filter(id=>nodes.get(id).audience!=='pending');const primarySpan=Math.max(0,...primary.map(id=>span.get(id)));for(const id of roots){const n=nodes.get(id),dir=n.audience==='self'?-1:1;const pending=n.audience==='pending'&&primary.length;const x=pending||roots.length===1?-sizes.get(id).w/2:dir<0?-44-sizes.get(id).w:44;place(id,x,pending?primarySpan/2+96:-span.get(id)/2,dir);}
+ automaticPositions=new Map([...positions].map(([id,p])=>[id,{...p}]));
+ for(const [id,p] of positions){
+  const saved=state.layoutPositions[id],o=state.graph.offsets[id]||{x:0,y:0};
+  if(saved){p.x=saved.x;p.y=saved.y;}
+  else{p.x+=o.x;p.y+=o.y;}
+ }
+ desiredPositions=new Map([...positions].map(([id,p])=>[id,{...p}]));
+ reflowPositions();
+ paintPositions();
+}
+function paintPositions(){
+ let paths='';for(const id of visible){const p=positions.get(id),el=$(`[data-node-id="${id}"]`);el.style.left=p.x+'px';el.style.top=p.y+'px';const n=nodes.get(id);if(!n.parent)continue;const a=positions.get(n.parent),dir=p.x+p.w/2>=a.x+a.w/2?1:-1,x1=dir>0?a.x+a.w:a.x,y1=a.y+a.h/2,x2=dir>0?p.x:p.x+p.w,y2=p.y+p.h/2,c=(x1+x2)/2;paths+=`<path data-parent-edge="${esc(id)}" d="M${x1},${y1} C${c},${y1} ${c},${y2} ${x2},${y2}" stroke="${n.color}" stroke-width="1.4" opacity=".64"/>`;}
+ for(const edge of D.relations||[]){const a=positions.get('q-'+edge.sourceId),b=positions.get('q-'+edge.targetId);if(!a||!b)continue;const overlapX=Math.min(a.x+a.w,b.x+b.w)>Math.max(a.x,b.x),dir=overlapX?(a.dir||1):b.x+b.w/2>=a.x+a.w/2?1:-1,x1=dir>0?a.x+a.w:a.x,x2=overlapX?(dir>0?b.x+b.w:b.x):(dir>0?b.x:b.x+b.w),y1=a.y+a.h/2,y2=b.y+b.h/2,c=overlapX?(dir>0?Math.max(a.x+a.w,b.x+b.w)+64:Math.min(a.x,b.x)-64):(x1+x2)/2;paths+=`<path class="related-line" data-edge-id="${esc(edge.id)}" d="M${x1},${y1} C${c},${y1} ${c},${y2} ${x2},${y2}" stroke="#9273aa" stroke-dasharray="6 5" stroke-width="1.6" opacity=".9"><title>${esc(edge.label||'关联问题')}</title></path>`;}
+ const guide=nodeDrag?.guide;if(guide)paths+=`<path class="alignment-guide" d="M${guide.x1},${guide.y} L${guide.x2},${guide.y}"/>`;
+ $('#connectors').innerHTML=paths;drawConnectionDraft();
+}
+function sizeConnectors(){
+ const svg=$('#connectors'),points=[...positions.values()].flatMap(p=>[[p.x,p.y],[p.x+p.w,p.y+p.h]]);
+ for(const path of svg.querySelectorAll('path')){const b=path.getBBox();points.push([b.x,b.y],[b.x+b.width,b.y+b.height]);}
+ if(!points.length)points.push([0,0]);
+ const minX=Math.floor(Math.min(...points.map(p=>p[0]))-32),minY=Math.floor(Math.min(...points.map(p=>p[1]))-32),w=Math.ceil(Math.max(...points.map(p=>p[0]))-minX+32),h=Math.ceil(Math.max(...points.map(p=>p[1]))-minY+32);
+ svg.style.left=minX+'px';svg.style.top=minY+'px';svg.style.width=w+'px';svg.style.height=h+'px';svg.setAttribute('width',w);svg.setAttribute('height',h);svg.setAttribute('viewBox',`${minX} ${minY} ${w} ${h}`);
+}
+function transform(){
+ // CSS zoom lays out and paints text at the current size instead of enlarging a composited layer.
+ const dpr=window.devicePixelRatio||1,world=$('#world');camera.x=Math.round(camera.x*dpr)/dpr;camera.y=Math.round(camera.y*dpr)/dpr;
+ world.style.left=camera.x+'px';world.style.top=camera.y+'px';world.style.transform='none';
+ $('#nodes').style.zoom=String(camera.z);$('#connectors').style.zoom=String(camera.z);
+ if(paintedZoom!==camera.z){$$('.note-input').forEach(autoHeight);measureNodes();layout();paintedZoom=camera.z;}
+ $('.zoom-value').textContent=Math.round(camera.z*100)+'%';$('#viewport').style.backgroundSize=(24*camera.z)+'px '+(24*camera.z)+'px';$('#viewport').style.backgroundPosition=camera.x+'px '+camera.y+'px';
+}
+function persist(){state.expanded=[...expanded];state.camera={...camera};state.updatedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(state));storageOK=true;}catch(e){storageOK=false;}$('#save-status').textContent=storageOK?'本机已暂存':'请保存白板文件';}
+function canvasTop(){return Math.ceil($('.board-header').getBoundingClientRect().bottom)+28;}
+function canvasBottom(){const dock=$('.edit-dock');return Math.min(innerHeight-74,editMode&&dock?dock.getBoundingClientRect().top-20:innerHeight-74);}
+function fit(ids=visible,readable=false){
+ if(readable&&innerWidth<700&&ids===visible){const first=visible.find(id=>nodes.get(id).kind==='question');if(first){ids=[first];selected=first;$$('.map-node').forEach(el=>el.classList.toggle('selected',el.dataset.nodeId===first));}}
+ const ps=ids.map(id=>positions.get(id)).filter(Boolean);if(!ps.length)return;const minx=Math.min(...ps.map(p=>p.x)),miny=Math.min(...ps.map(p=>p.y)),maxx=Math.max(...ps.map(p=>p.x+p.w)),maxy=Math.max(...ps.map(p=>p.y+p.h));const side=innerWidth<600?20:56,top=canvasTop(),bottom=innerHeight-canvasBottom();
+ camera.z=Math.max(readable?(innerWidth<700?1:.9):.08,Math.min(1,(innerWidth-side*2)/(maxx-minx),(innerHeight-top-bottom)/(maxy-miny)));camera.x=innerWidth/2-(minx+maxx)/2*camera.z;camera.y=top+(innerHeight-top-bottom)/2-(miny+maxy)/2*camera.z;transform();persist();
+}
+function zoom(mult,x=innerWidth/2,y=innerHeight/2){
+ const wx=(x-camera.x)/camera.z,wy=(y-camera.y)/camera.z,anchor=visible.find(id=>{const p=positions.get(id);return wx>=p.x&&wx<=p.x+p.w&&wy>=p.y&&wy<=p.y+p.h;}),before=anchor&&positions.get(anchor),u=before?(wx-before.x)/before.w:0,v=before?(wy-before.y)/before.h:0;
+ const z=Math.max(.08,Math.min(4,camera.z*mult));camera.x=x-(x-camera.x)*z/camera.z;camera.y=y-(y-camera.y)*z/camera.z;camera.z=z;transform();
+ if(anchor){const p=positions.get(anchor);camera.x=x-(p.x+u*p.w)*z;camera.y=y-(p.y+v*p.h)*z;transform();}
+}
+function toggle(id){const n=nodes.get(id),prior=copyPositions();selected=id;if(!n.children.length&&!n.body){if(n.target)jump(n.target);else editNote(id);return;}if(expanded.has(id))expanded.delete(id);else expanded.add(id);render(prior?'toggle-change':id);if(prior)stabilizePositions(prior);if(expanded.has(id))revealChildren(id);persist();}
+function revealChildren(id){const p=positions.get(id),kids=nodes.get(id).children.map(x=>positions.get(x)).filter(Boolean);const group=kids.length?[p,...kids.slice(0,2)]:[p];if(!kids.length&&nodes.get(id).parent){const parent=positions.get(nodes.get(id).parent);if(parent)group.push(parent);}const minx=Math.min(...group.map(x=>x.x)),maxx=Math.max(...group.map(x=>x.x+x.w))+38,miny=Math.min(...group.map(x=>x.y)),maxy=Math.max(...group.map(x=>x.y+Math.min(x.h,280)));const padding=40,top=canvasTop(),bottom=canvasBottom(),usableW=innerWidth-padding*2,usableH=bottom-top;
+ const target=Math.min(camera.z,usableW/(maxx-minx),usableH/(maxy-miny));if(target<camera.z)zoom(Math.max(.85,target)/camera.z,p.x*camera.z+camera.x,(p.y+p.h/2)*camera.z+camera.y);
+ let left=minx*camera.z+camera.x,right=maxx*camera.z+camera.x;if(right>innerWidth-padding)camera.x-=right-(innerWidth-padding);left=minx*camera.z+camera.x;if(left<padding)camera.x+=padding-left;
+ const sy=miny*camera.z+camera.y,ey=maxy*camera.z+camera.y;if(sy<top)camera.y+=top-sy;else if(ey>bottom)camera.y-=ey-bottom;transform();}
+function editNote(id){const prior=copyPositions();selected=id;editing=id;render('note-open');stabilizePositions(prior);const input=$(`[data-note-id="${id}"]`);input?.focus({preventScroll:true});if(input)input.setSelectionRange(input.value.length,input.value.length);ensureOnscreen(id);}
+function ensureOnscreen(id){const p=positions.get(id);if(!p)return;const sx=p.x*camera.z+camera.x,sy=p.y*camera.z+camera.y,w=p.w*camera.z,h=p.h*camera.z;const top=canvasTop(),bottom=canvasBottom();if(sx<20)camera.x+=20-sx;if(sx+w>innerWidth-20)camera.x-=sx+w-(innerWidth-20);if(sy<top)camera.y+=top-sy;if(sy+h>bottom)camera.y-=Math.min(sy+h-bottom,Math.max(0,sy-top));transform();}
+function jump(id){const n=nodes.get(id);if(!n){toast('该节点不在本张白板中');return;}state.focusModule=homeModule(id);let p=n;while(p.parent){expanded.add(p.parent);p=nodes.get(p.parent);}selected=id;editing=null;closePopovers();render('root');const chain=[];p=n;for(let i=0;p&&i<3;i++,p=nodes.get(p.parent))chain.push(p.id);fit(innerWidth<700?[id]:chain,true);transform();persist();$(`[data-node-id="${id}"] .node-main`)?.focus({preventScroll:true});}
+function autoHeight(el){el.style.height='auto';el.style.height=Math.max(112,el.scrollHeight+2)+'px';}
+function toast(msg){$('#toast').textContent=msg;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,3500);}
+function closePopovers(){ $$('.popover').forEach(el=>el.hidden=true); }
+function search(){const pop=$('#search-popover');closePopovers();pop.hidden=false;$('#search-input').value='';searchResults('');$('#search-input').focus();}
+function pathLabel(n){const parts=[];let p=nodes.get(n.parent);while(p&&p.id!=='root'){parts.unshift(p.title);p=nodes.get(p.parent);}parts.unshift(by(D.modules,n.moduleId)?.title||'');return parts.join(' / ');}
+function searchResults(term){term=term.trim().toLowerCase();if(!term){$('#search-results').innerHTML='<div class="search-empty">按名称或编号定位到画布</div>';return;}const candidates=[...nodes.values()].filter(n=>n.kind==='question');const found=candidates.filter(n=>(n.title+' '+(n.meta||'')+' '+(n.businessId||'')+' '+by(D.questions,n.businessId)?.prompt).toLowerCase().includes(term)).sort((a,b)=>(b.businessId?.toLowerCase()===term?1:0)-(a.businessId?.toLowerCase()===term?1:0));$('#search-results').innerHTML=found.slice(0,40).map(n=>`<button class="search-result" data-act="jump" data-id="${esc(n.id)}"><small>${esc(n.meta||(n.kind==='module'?'业务模块':''))}</small><strong>${esc(n.title)}</strong><span>${esc(pathLabel(n))}</span></button>`).join('')||'<div class="search-empty">没有匹配的节点</div>';}
+function download(name,value,type){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([value],{type}));a.href=u;a.download=name;document.body.append(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(u)},1000);}
+function exportJSON(){if(!finishInlineEdit(true))return;persist();download(fileStem+'_记录.json',JSON.stringify(state,null,2),'application/json;charset=utf-8');toast('讨论记录已导出');}
+function exportHTML(){if(!finishInlineEdit(true))return;persist();const safe=JSON.stringify(state).replace(/</g,'\\u003c');const html=originalHTML.replace(/(<script id="saved-state" type="application\/json">)[\s\S]*?(<\/script>)/,(_,a,b)=>a+safe+b);download(fileStem+'_已填写.html',html,'text/html;charset=utf-8');toast('已保存完整白板和本轮备注');}
+function exportMD(){const out=['# '+PROJECT.title+' · 讨论记录','',`项目：${PROJECT.id}`,`来源版本：${HASH}`,'','节点记录表示讨论意见。'];for(const [key,r] of Object.entries(state.notes)){if(!r.text&&r.status==='open')continue;const n=[...nodes.values()].find(n=>n.noteKey===key);if(!n)continue;out.push('',`## ${n.businessId||''} ${n.title}`,`状态：${statusNames[r.status]||r.status}`,'',r.text);}download(fileStem+'_讨论纪要.md',out.join('\n'),'text/markdown;charset=utf-8');}
+function exportProject(){if(!finishInlineEdit(true))return;if(!D.questions.length){toast('请至少保留一个问题后导出项目数据');return;}download(fileStem+'_当前问题.json',JSON.stringify({schema:BASE.schema,project:PROJECT,modules:D.modules,questions:D.questions,relations:D.relations},null,2),'application/json;charset=utf-8');toast('当前问题和连接关系已导出');}
+function action(el){const a=el.dataset.act,id=el.dataset.id;if(inlineEdit&&a!=='node'&&a!=='add-child'&&!finishInlineEdit(true))return;
+ if(a==='add-child'){try{quickAddChild(nodes.get(id)?.businessId);}catch(error){toast(error.message);}}else if(a==='node'&&editMode){selectNode(id);}else if(a==='node'||a==='toggle')toggle(id);else if(a==='jump')jump(id);else if(a==='note')editNote(id);else if(a==='note-done'){const prior=copyPositions();editing=null;render('note-done');stabilizePositions(prior);persist();$(`[data-node-id="${id}"] .note-toggle`)?.focus({preventScroll:true});}
+ else if(a==='search')search();else if(a==='close-popover')closePopovers();else if(a==='save-menu'){const pop=$('#save-popover'),was=pop.hidden;closePopovers();pop.hidden=!was;}
+ else if(a==='focus-module')focusModule(id);else if(a==='fit')fit();else if(a==='expand'){editing=null;closePopovers();for(const [nid,n] of nodes)if(n.moduleId===state.focusModule&&n.children.length)expanded.add(nid);render('expand-all');fit(visible,true);}
+ else if(a==='collapse'){editing=null;for(const [nid,n] of nodes)if(n.moduleId===state.focusModule)expanded.delete(nid);activeRoots().forEach(id=>expanded.add(id));selected=activeRoots()[0];render();fit(visible,true);}
+ else if(a==='zoom-in'){zoom(1.16);persist();}else if(a==='zoom-out'){zoom(1/1.16);persist();}else if(a==='zoom-reset'){zoom(1/camera.z);persist();}
+ else if(a==='export-html')exportHTML();else if(a==='export-json')exportJSON();else if(a==='export-md')exportMD();else if(a==='export-project')exportProject();else if(a==='confirm-import'){const incoming=normalize(pendingImport);if(pendingImport.schema===OLD_SCHEMA){state.notes={...state.notes,...incoming.notes};}else state=incoming;pendingImport=null;undoStack=[];redoStack=[];expanded=new Set(state.expanded);editing=null;syncGraph();build();migrateLayout();render('root');fit(visible,true);persist();emitChange();$('#import-feedback').textContent='已导入记录';closePopovers();toast('已导入，项目与来源版本一致');}
+}
+
+function emitChange(){window.dispatchEvent(new Event('whiteboard:change'));}
+function selectNode(id){selected=id;$$('.map-node').forEach(el=>el.classList.toggle('selected',el.dataset.nodeId===id));emitChange();}
+function copyPositions(){return new Map([...positions].map(([id,p])=>[id,{...p}]));}
+function overlaps(a,b,gap=20){return a.x<b.x+b.w+gap&&a.x+a.w+gap>b.x&&a.y<b.y+b.h+gap&&a.y+a.h+gap>b.y;}
+function manualOverlapAllowed(a,b){
+ const rule=state.manualOverlaps.find(r=>r.a===a&&r.b===b||r.a===b&&r.b===a);if(!rule)return false;
+ const pa=positions.get(rule.a),pb=positions.get(rule.b);return pa&&pb&&Math.abs(pa.x-pb.x-rule.dx)<1&&Math.abs(pa.y-pb.y-rule.dy)<1&&pa.w<=rule.aw+1&&pa.h<=rule.ah+1&&pb.w<=rule.bw+1&&pb.h<=rule.bh+1;
+}
+function recordManualOverlaps(ids,dx=0,dy=0){
+ const moved=new Set(ids);state.manualOverlaps=state.manualOverlaps.filter(r=>{const a=moved.has(r.a),b=moved.has(r.b);if(!a&&!b)return true;if(positions.has(r.a)&&positions.has(r.b))return false;const direction=Number(a)-Number(b);r.dx+=direction*dx;r.dy+=direction*dy;return true;});
+ for(let i=0;i<visible.length;i++)for(let j=i+1;j<visible.length;j++){const a=visible[i],b=visible[j],pa=positions.get(a),pb=positions.get(b);if((moved.has(a)||moved.has(b))&&overlaps(pa,pb,0))state.manualOverlaps.push({a,b,dx:pa.x-pb.x,dy:pa.y-pb.y,aw:pa.w,ah:pa.h,bw:pb.w,bh:pb.h});}
+}
+// Automatic reflow is derived, never persisted. Only a drag creates an anchor.
+let automaticPositions=new Map(),desiredPositions=new Map();
+function reflowPositions(){
+ if(nodeDrag?.moved){for(const [id,old] of nodeDrag.origins){const p=positions.get(id);if(p){p.x=old.x+(nodeDrag.ids.includes(id)?nodeDrag.dx:0);p.y=old.y+(nodeDrag.ids.includes(id)?nodeDrag.dy:0);}}return;}
+ const order=[...visible].sort((a,b)=>desiredPositions.get(a).y-desiredPositions.get(b).y||visible.indexOf(a)-visible.indexOf(b));
+ for(let pass=0;pass<Math.min(200,visible.length*2);pass++){
+  let changed=false;
+  for(let i=0;i<order.length;i++)for(let j=i+1;j<order.length;j++){
+   let a=order[i],b=order[j];const pa=positions.get(a),pb=positions.get(b);
+   if(!overlaps(pa,pb,0)||manualOverlapAllowed(a,b))continue;
+   // Manual anchors are desired positions, not a ban on reversible avoidance.
+   if(state.layoutPositions[b]&&!state.layoutPositions[a])[a,b]=[b,a];
+   if(descendants(b).includes(a))continue;
+   const fixed=positions.get(a),moving=positions.get(b),dy=fixed.y+fixed.h+24-moving.y;
+   if(dy<=0)continue;
+   for(const id of descendants(b)){const p=positions.get(id);if(p)p.y+=dy;}
+   changed=true;
+  }
+  if(!changed)break;
+ }
+}
+function stabilizePositions(){layout();transform();}
+function beginInlineEdit(qid,field='title'){
+ if(!editMode||!by(D.questions,qid))return;if(!['title','prompt'].includes(field))throw Error('请选择标题或完整问题');
+ if(inlineEdit&&!finishInlineEdit(true))return;
+ const nodeId=(field==='prompt'?'detail-':'q-')+qid;
+ if(field==='prompt'&&!expanded.has('q-'+qid)){const prior=copyPositions();expanded.add('q-'+qid);render('inline-open');stabilizePositions(prior);}
+ const card=$(`[data-node-id="${nodeId}"]`);if(!card)return;const prior=copyPositions();selectNode(nodeId);
+ const main=$('.node-main',card),replacement=document.createElement('div');for(const attr of main.attributes)replacement.setAttribute(attr.name,attr.value);replacement.setAttribute('role','group');replacement.removeAttribute('data-act');while(main.firstChild)replacement.append(main.firstChild);main.replaceWith(replacement);
+ const input=document.createElement('textarea');input.className='inline-question-input';input.dataset.inlineQid=qid;input.dataset.inlineField=field;input.setAttribute('aria-label',field==='title'?'编辑问题标题':'编辑完整问题');input.maxLength=field==='title'?240:8000;input.rows=field==='title'?1:3;input.value=by(D.questions,qid)[field];inlineEdit={qid,field,nodeId,input,original:input.value};$('.node-title',replacement).replaceWith(input);card.classList.add('inline-editing');sizeInlineInput(input);measureNodes();layout();stabilizePositions(prior);ensureOnscreen(nodeId);input.focus({preventScroll:true});input.select();emitChange();
+}
+function sizeInlineInput(input){input.style.height='auto';input.style.height=Math.max(32,input.scrollHeight+2)+'px';}
+function finishInlineEdit(commit=true){
+ if(!inlineEdit)return true;const current=inlineEdit,value=current.input.value.trim();
+ if(commit&&(!value||Array.from(value).length>(current.field==='title'?240:8000))){current.input.setAttribute('aria-invalid','true');toast('请填写'+(current.field==='title'?'问题标题（最多240字）':'完整问题（最多8000字）'));current.input.focus({preventScroll:true});return false;}
+ inlineEdit=null;const priorCamera={...camera};if(commit&&value!==current.original){window.Whiteboard.updateQuestion(current.qid,{[current.field]:value});}else{const prior=copyPositions();render('inline-finish');stabilizePositions(prior);}camera=priorCamera;selectNode(current.nodeId);ensureOnscreen(current.nodeId);transform();persist();return true;
+}
+function quickAddChild(qid){
+ const parent=by(D.questions,qid);if(!parent)throw Error('请先选择一个问题');if(!finishInlineEdit(true))return null;
+ const id=window.Whiteboard.addQuestion({moduleId:parent.moduleId,audience:parent.audience,parentId:qid,title:'新问题',prompt:'请补充需要确认的问题'});beginInlineEdit(id,'title');return id;
+}
+function portPoint(qid,side){const el=$(`.connection-port[data-port-id="${qid}"][data-port-side="${side}"]`);if(el){const r=el.getBoundingClientRect();return {x:(r.left+r.width/2-camera.x)/camera.z,y:(r.top+r.height/2-camera.y)/camera.z};}const p=positions.get('q-'+qid);return p&&{x:side==='left'?p.x:p.x+p.w,y:p.y+p.h/2};}
+function drawConnectionDraft(){
+ $('#connection-ghost')?.remove();$$('.map-node').forEach(el=>{el.classList.toggle('connecting-source',!!connectionDraft&&el.dataset.businessId===connectionDraft.sourceId);el.classList.toggle('connection-target',!!connectionDraft&&el.dataset.businessId===connectionDraft.targetId);});
+ if(!connectionDraft){sizeConnectors();return;}const from=portPoint(connectionDraft.sourceId,connectionDraft.side),to=connectionDraft.targetId?portPoint(connectionDraft.targetId,connectionDraft.targetSide||'left'):connectionDraft.point;if(!from||!to)return;
+ const c=(from.x+to.x)/2,path=document.createElementNS('http://www.w3.org/2000/svg','path');path.id='connection-ghost';path.classList.add('connection-ghost');path.setAttribute('d',`M${from.x},${from.y} C${c},${from.y} ${c},${to.y} ${to.x},${to.y}`);path.setAttribute('stroke','#5b8b78');path.setAttribute('stroke-width','2');path.setAttribute('stroke-dasharray','5 4');path.setAttribute('fill','none');$('#connectors').append(path);sizeConnectors();
+}
+function cancelConnection(){connectionDraft=null;drawConnectionDraft();emitChange();}
+function completeConnection(targetId){if(!connectionDraft)return;const sourceId=connectionDraft.sourceId;cancelConnection();if(sourceId===targetId){toast('请选择另一个问题作为连线目标');return;}try{window.Whiteboard.connect({sourceId,targetId,type:connectionType});toast(connectionType==='parent'?'已连接为子问题':'已添加关联线');}catch(error){toast(error.message);}}
+function selectedQuestion(){const n=nodes.get(selected);if(n?.kind==='question')return n.businessId;if(n?.kind==='question-detail')return nodes.get(n.parent)?.businessId;return null;}
+function counterpart(id){const n=nodes.get(id);return n?.kind==='question-detail'?n.parent:n?.kind==='question'?'detail-'+n.businessId:null;}
+function dragDelta(drag,dx,dy){
+ drag.guide=null;const a=drag.origins.get(drag.id),b=drag.origins.get(counterpart(drag.id));
+ if(a&&b&&Math.abs(a.y+dy+a.h/2-b.y-b.h/2)*camera.z<=8){dy=b.y+b.h/2-a.y-a.h/2;drag.guide={x1:Math.min(a.x+dx,b.x)-24,x2:Math.max(a.x+dx+a.w,b.x+b.w)+24,y:b.y+b.h/2};}
+ return {dx,dy};
+}
+function alignDetail(){
+ if(!editMode||!finishInlineEdit(true))return;const qid=selectedQuestion();if(!qid)return;
+ const before=checkpoint(),id='detail-'+qid;if(!expanded.has('q-'+qid)){expanded.add('q-'+qid);render('align-open');}
+ const p=positions.get('q-'+qid),detail=positions.get(id);if(!p||!detail)return;
+ let x=p.dir<0?p.x-68-detail.w:p.x+p.w+68;const y=p.y+p.h/2-detail.h/2,o=state.graph.offsets[id]||{x:0,y:0},startX=x;
+ for(let pass=0;pass<visible.length;pass++){const blockers=visible.filter(other=>other!==id).map(other=>positions.get(other)).filter(other=>overlaps({x,y,w:detail.w,h:detail.h},other,16));if(!blockers.length)break;x=p.dir<0?Math.min(...blockers.map(b=>b.x))-24-detail.w:Math.max(...blockers.map(b=>b.x+b.w))+24;}
+ state.graph.offsets[id]={x:o.x+x-detail.x,y:o.y+y-detail.y};state.layoutPositions[id]={x,y};state.manualOverlaps=state.manualOverlaps.filter(r=>r.a!==id&&r.b!==id);remember(before);layout();selectNode(id);ensureOnscreen(id);persist();if(x!==startX)toast('已水平对齐，并避开相邻框图');
+}
+function checkpoint(){return {graph:clone(state.graph),layoutPositions:clone(state.layoutPositions),manualOverlaps:clone(state.manualOverlaps),expanded:[...expanded],focusModule:state.focusModule,selected};}
+function remember(before){undoStack.push(before);if(undoStack.length>50)undoStack.shift();redoStack=[];}
+function showGraph(focusId,previous=null){const priorModule=state.focusModule;syncGraph();build();expanded=new Set([...expanded].filter(id=>nodes.has(id)));if(focusId&&D.questions.some(q=>q.id===focusId)){const q=by(D.questions,focusId);state.focusModule=q.moduleId;selected='q-'+focusId;let p=nodes.get(selected);while(p.parent){expanded.add(p.parent);p=nodes.get(p.parent);}}else if(!nodes.has(selected))selected=activeRoots()[0];activeRoots().forEach(id=>expanded.add(id));editing=null;render('graph-change');if(previous&&state.focusModule===priorModule)stabilizePositions(previous);if(selected)ensureOnscreen(selected);persist();emitChange();}
+function mutateGraph(fn,focusId,preserve=true){const before=checkpoint(),previous=preserve?copyPositions():null,next=clone(state.graph);fn(next);const checked=validateGraph(next);if(preserve&&JSON.stringify(checked)===JSON.stringify(state.graph))return;remember(before);
+ if(!preserve){for(const [id,n] of nodes)if(n.moduleId===state.focusModule)delete state.layoutPositions[id];}
+ for(const q of before.graph.questions){const nextQ=by(checked.questions,q.id);if(!nextQ||nextQ.moduleId!==q.moduleId||roleOf(nextQ)!==roleOf(q)||nextQ.parentId!==q.parentId){for(const id of ['q-'+q.id,'detail-'+q.id]){delete state.layoutPositions[id];previous?.delete(id);}}}
+ state.graph=checked;showGraph(focusId,previous);if(!preserve)persist();}
+
+function newId(prefix){let id;const ids=new Set([PROJECT.id,...D.modules.map(m=>m.id),...D.questions.map(q=>q.id),...D.relations.map(r=>r.id)]);do{id=prefix+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);}while(ids.has(id));return id;}
+function descendants(id){const result=[];const visit=nid=>{result.push(nid);for(const c of nodes.get(nid)?.children||[])visit(c);};visit(id);return result;}
+function changeHistory(from,to){if(!from.length)return;to.push(checkpoint());const prior=from.pop();state.graph=clone(prior.graph);state.layoutPositions=clone(prior.layoutPositions||{});state.manualOverlaps=clone(prior.manualOverlaps||[]);if(prior.expanded)expanded=new Set(prior.expanded);state.focusModule=prior.focusModule;selected=prior.selected;showGraph();}
+window.Whiteboard={
+ getSnapshot(){return clone({editing:editMode,selectedNodeId:selected,selectedNodeKind:nodes.get(selected)?.kind,selectedQuestionId:selectedQuestion(),focusModule:state.focusModule,project:PROJECT,modules:D.modules,questions:D.questions,connections:D.relations,canUndo:undoStack.length>0,canRedo:redoStack.length>0,connectionType,connectingSourceId:connectionDraft?.sourceId||null,inlineEditing:!!inlineEdit});},
+ setEditMode(value){if(!finishInlineEdit(true))return;cancelConnection();const prior=copyPositions();editMode=!!value;editing=null;document.body.classList.toggle('is-editing',editMode);render();stabilizePositions(prior);ensureOnscreen(selected);persist();},
+ beginInlineEdit,quickAddChild,cancelConnection,alignDetail,
+ setConnectionType(type){if(!['parent','related'].includes(type))throw Error('请选择连接类型');connectionType=type;cancelConnection();emitChange();},
+ selectQuestion(id){if(!by(D.questions,id))throw Error('问题不存在');jump('q-'+id);emitChange();},
+ addQuestion(fields){const id=newId('Q-NEW');mutateGraph(g=>{const q={id,moduleId:fields.moduleId||state.focusModule,title:fields.title,prompt:fields.prompt,audience:fields.audience||'pending'};if(fields.parentId)q.parentId=fields.parentId;g.questions.push(q);const o=q.parentId&&g.offsets['q-'+q.parentId];if(o){g.offsets['q-'+id]=clone(o);g.offsets['detail-'+id]=clone(o);}},id);return id;},
+ updateQuestion(id,fields){if(!by(D.questions,id))throw Error('问题不存在');mutateGraph(g=>{const q=by(g.questions,id);for(const k of ['moduleId','title','prompt','audience'])if(Object.hasOwn(fields,k))q[k]=fields[k];if(Object.hasOwn(fields,'parentId')){if(fields.parentId)q.parentId=fields.parentId;else delete q.parentId;}},id);},
+ deleteQuestion(id){if(!by(D.questions,id))throw Error('问题不存在');mutateGraph(g=>{const q=by(g.questions,id);g.questions=g.questions.filter(x=>x.id!==id);for(const c of g.questions)if(c.parentId===id){if(q.parentId)c.parentId=q.parentId;else delete c.parentId;}g.relations=g.relations.filter(r=>r.sourceId!==id&&r.targetId!==id);delete g.offsets['q-'+id];delete g.offsets['detail-'+id];});},
+ connect({sourceId,targetId,type,label}){mutateGraph(g=>{if(type==='parent'){const q=by(g.questions,targetId);if(!q)throw Error('目标问题不存在');q.parentId=sourceId;}else if(type==='related'){g.relations.push({id:newId('R'),sourceId,targetId,...(label?{label}:{})});}else throw Error('请选择连接类型');},targetId);},
+ disconnect({sourceId,targetId,type}){mutateGraph(g=>{if(type==='parent'){const q=by(g.questions,targetId);if(q?.parentId===sourceId)delete q.parentId;}else if(type==='related')g.relations=g.relations.filter(r=>!((r.sourceId===sourceId&&r.targetId===targetId)||(r.sourceId===targetId&&r.targetId===sourceId)));else throw Error('请选择连接类型');},targetId);},
+ undo(){if(!finishInlineEdit(true))return;cancelConnection();changeHistory(undoStack,redoStack);},redo(){if(!finishInlineEdit(true))return;cancelConnection();changeHistory(redoStack,undoStack);},
+ autoLayout(){if(!finishInlineEdit(true))return;mutateGraph(g=>{for(const [id,n] of nodes)if(n.moduleId===state.focusModule)delete g.offsets[id];state.manualOverlaps=state.manualOverlaps.filter(r=>nodes.get(r.a)?.moduleId!==state.focusModule&&nodes.get(r.b)?.moduleId!==state.focusModule);},null,false);},
+ exportProject
+};
+document.addEventListener('click',e=>{
+ if(wasDragging||e.target.closest('.inline-question-input'))return;
+ const port=e.target.closest('.connection-port');if(port){if(connectionDraft&&connectionDraft.sourceId!==port.dataset.portId){completeConnection(port.dataset.portId);return;}connectionDraft={sourceId:port.dataset.portId,side:port.dataset.portSide,point:portPoint(port.dataset.portId,port.dataset.portSide),pointerId:null};drawConnectionDraft();emitChange();return;}
+ const card=e.target.closest('.kind-question');if(connectionDraft&&card){completeConnection(card.dataset.businessId);return;}
+ const el=e.target.closest('[data-act]');if(el)action(el);else if(!e.target.closest('.popover'))closePopovers();
+});
+document.addEventListener('dblclick',e=>{if(!editMode||e.target.closest('.node-actions,.node-footer,.connection-port,.node-note,.inline-question-input'))return;const card=e.target.closest('.kind-question,.kind-question-detail');if(!card)return;const n=nodes.get(card.dataset.nodeId),qid=n.kind==='question'?n.businessId:nodes.get(n.parent)?.businessId;e.preventDefault();beginInlineEdit(qid,n.kind==='question'?'title':'prompt');});
+document.addEventListener('focusout',e=>{if(inlineEdit?.input===e.target)setTimeout(()=>{if(inlineEdit?.input===e.target&&!e.target.contains(document.activeElement))finishInlineEdit(true);},0);});
+let resizeNoteFrame=0;
+document.addEventListener('input',e=>{if(inlineEdit?.input===e.target){const prior=copyPositions();e.target.removeAttribute('aria-invalid');sizeInlineInput(e.target);measureNodes();layout();stabilizePositions(prior);ensureOnscreen(inlineEdit.nodeId);return;}if(e.target.id==='search-input')searchResults(e.target.value);const id=e.target.dataset.noteId;if(id){const n=nodes.get(id);state.notes[n.noteKey]={...note(n),text:e.target.value,updatedAt:Date.now()};autoHeight(e.target);persist();cancelAnimationFrame(resizeNoteFrame);resizeNoteFrame=requestAnimationFrame(()=>{const prior=copyPositions();measureNodes();layout();stabilizePositions(prior);ensureOnscreen(id);persist();});}});
+document.addEventListener('change',async e=>{if(e.target.id==='module-select'){focusModule(e.target.value);return;}const id=e.target.dataset.noteStatus;if(id){const n=nodes.get(id);state.notes[n.noteKey]={...note(n),status:e.target.value,updatedAt:Date.now()};persist();}
+ if(e.target.id==='import-file'&&e.target.files[0]){try{if(e.target.files[0].size>20*1024*1024)throw Error('文件过大');const v=JSON.parse(await e.target.files[0].text());if(!valid(v))throw Error('项目、来源版本或文件格式不匹配，现有记录未更改。');normalize(v);pendingImport=v;$('#import-feedback').innerHTML=`<p>${v.schema===OLD_SCHEMA?'旧版记录：仅合并备注，不更改当前框图；同名备注以导入文件为准。':'项目与基准版本一致。导入将替换当前框图及讨论记录。'}</p><button class="text-btn" data-act="confirm-import">确认导入</button>`;}catch(err){pendingImport=null;$('#import-feedback').textContent=err.message;}finally{e.target.value='';}}});
+let pointers=new Map(),drag=null,pinch=null,wasDragging=false,nodeDrag=null;
+const vp=$('#viewport');
+vp.addEventListener('pointerdown',e=>{
+ if(e.button!==0&&e.button!==1)return;
+ const port=e.target.closest('.connection-port');
+ if(editMode&&!spaceDown&&e.button===0&&port){if(!finishInlineEdit(true))return;connectionDraft={sourceId:port.dataset.portId,side:port.dataset.portSide,point:portPoint(port.dataset.portId,port.dataset.portSide),pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,moved:false};vp.setPointerCapture(e.pointerId);drawConnectionDraft();emitChange();wasDragging=false;e.preventDefault();return;}
+ const card=e.target.closest('.kind-lane,.kind-question,.kind-question-detail');
+ if(editMode&&connectionDraft&&card&&!card.classList.contains('kind-lane')&&!e.target.closest('.node-note,.inline-question-input')){const n=nodes.get(card.dataset.nodeId);completeConnection(n.kind==='question'?n.businessId:nodes.get(n.parent)?.businessId);wasDragging=true;setTimeout(()=>wasDragging=false,0);e.preventDefault();return;}
+ const interactive=e.target.closest('textarea,input,select,a,.node-actions,.node-footer,.connection-port,.node-note');
+ if(editMode&&!spaceDown&&e.button===0&&card&&!interactive){if(inlineEdit)return;cancelConnection();const id=card.dataset.nodeId,n=nodes.get(id);selectNode(id);nodeDrag={pointerId:e.pointerId,id,x:e.clientX,y:e.clientY,before:checkpoint(),origins:copyPositions(),desired:new Map([...desiredPositions].map(([id,p])=>[id,{...p}])),ids:n.kind==='lane'?descendants(id):[id],moved:false};wasDragging=false;return;}
+ if(e.target.closest('.map-node')&&!spaceDown)return;closePopovers();pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});vp.setPointerCapture(e.pointerId);if(pointers.size===2){const a=[...pointers.values()];pinch={distance:Math.hypot(a[1].x-a[0].x,a[1].y-a[0].y),cx:(a[0].x+a[1].x)/2,cy:(a[0].y+a[1].y)/2};}else drag={x:e.clientX,y:e.clientY,ox:camera.x,oy:camera.y};wasDragging=false;vp.classList.add('panning');e.preventDefault();
+});
+vp.addEventListener('pointermove',e=>{
+ if(connectionDraft&&(connectionDraft.pointerId===e.pointerId||connectionDraft.pointerId===null)){connectionDraft.point={x:(e.clientX-camera.x)/camera.z,y:(e.clientY-camera.y)/camera.z};const hit=document.elementFromPoint(e.clientX,e.clientY),card=hit?.closest('.kind-question'),targetId=card?.dataset.businessId;connectionDraft.targetId=targetId&&targetId!==connectionDraft.sourceId?targetId:null;const targetPort=hit?.closest('.connection-port');const tp=targetId&&positions.get('q-'+targetId);connectionDraft.targetSide=targetPort?.dataset.portSide||(tp&&connectionDraft.point.x<tp.x+tp.w/2?'left':'right');if(connectionDraft.pointerId!==null&&Math.hypot(e.clientX-connectionDraft.startX,e.clientY-connectionDraft.startY)>5)connectionDraft.moved=true;drawConnectionDraft();return;}
+ if(nodeDrag?.pointerId===e.pointerId){let dx=(e.clientX-nodeDrag.x)/camera.z,dy=(e.clientY-nodeDrag.y)/camera.z;if(!nodeDrag.moved&&Math.hypot(dx,dy)*camera.z<4)return;if(!nodeDrag.moved)vp.setPointerCapture(e.pointerId);({dx,dy}=dragDelta(nodeDrag,dx,dy));nodeDrag.moved=true;nodeDrag.dx=dx;nodeDrag.dy=dy;wasDragging=true;for(const id of nodeDrag.ids){const o=nodeDrag.before.graph.offsets[id]||{x:0,y:0},p=nodeDrag.origins.get(id)||nodeDrag.before.layoutPositions[id]||nodeDrag.desired.get(id);state.graph.offsets[id]={x:o.x+dx,y:o.y+dy};if(p)state.layoutPositions[id]={x:p.x+dx,y:p.y+dy};}layout();for(const id of nodeDrag.ids)$(`[data-node-id="${id}"]`)?.classList.add('dragging');e.preventDefault();return;}
+ if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===2&&pinch){const a=[...pointers.values()],cx=(a[0].x+a[1].x)/2,cy=(a[0].y+a[1].y)/2,d=Math.hypot(a[1].x-a[0].x,a[1].y-a[0].y);zoom(d/Math.max(pinch.distance,1),pinch.cx,pinch.cy);camera.x+=cx-pinch.cx;camera.y+=cy-pinch.cy;pinch={distance:d,cx,cy};transform();wasDragging=true;}else if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>3)wasDragging=true;camera.x=drag.ox+dx;camera.y=drag.oy+dy;transform();}
+});
+function endPointer(e){
+ if(connectionDraft?.pointerId===e.pointerId){const draft=connectionDraft;wasDragging=true;if(e.type==='pointercancel')cancelConnection();else if(draft.moved){if(draft.targetId)completeConnection(draft.targetId);else{cancelConnection();toast('将连接点拖到另一个问题上');}}else{connectionDraft.pointerId=null;toast('再点一个问题完成连线，Esc 取消');}persist();setTimeout(()=>wasDragging=false,0);return;}
+ if(nodeDrag?.pointerId===e.pointerId){const completed=nodeDrag;nodeDrag=null;if(completed.moved){if(e.type==='pointercancel'){state.graph=completed.before.graph;state.layoutPositions=completed.before.layoutPositions;state.manualOverlaps=completed.before.manualOverlaps;syncGraph();}else{recordManualOverlaps(completed.ids,completed.dx,completed.dy);remember(completed.before);}layout();}for(const id of completed.ids)$(`[data-node-id="${id}"]`)?.classList.remove('dragging');emitChange();}pointers.delete(e.pointerId);pinch=null;drag=null;vp.classList.remove('panning');persist();setTimeout(()=>wasDragging=false,0);
+}
+vp.addEventListener('pointerup',endPointer);vp.addEventListener('pointercancel',endPointer);
+vp.addEventListener('wheel',e=>{if(e.target.closest('textarea,select'))return;e.preventDefault();if(nodeDrag)return;if(e.shiftKey){camera.x-=e.deltaY;camera.y-=e.deltaX;transform();}else zoom(Math.exp(-e.deltaY*.0015),e.clientX,e.clientY);persist();},{passive:false});
+document.addEventListener('keydown',e=>{
+ if(e.target.closest('dialog'))return;
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();exportHTML();return;}
+ if(inlineEdit?.input===e.target){if(e.isComposing||e.keyCode===229)return;if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();finishInlineEdit(false);}else if(e.key==='Enter'&&(inlineEdit.field==='title'&&!e.shiftKey||e.ctrlKey||e.metaKey)){e.preventDefault();e.stopImmediatePropagation();finishInlineEdit(true);}return;}
+ const input=['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName);if(e.key==='Escape'){cancelConnection();closePopovers();if(editing){const id=editing;editing=null;render(id);persist();}return;}if(input)return;
+ if(e.key===' '){spaceDown=true;vp.classList.add('space-pan');if(e.target===document.body||e.target===vp)e.preventDefault();}if(e.key==='/'){e.preventDefault();search();}if(e.key==='0'){e.preventDefault();fit();}if(e.key==='+'||e.key==='='){zoom(1.16);persist();}if(e.key==='-'){zoom(1/1.16);persist();}
+});
+document.addEventListener('keyup',e=>{if(e.key===' '){spaceDown=false;vp.classList.remove('space-pan');}});window.addEventListener('blur',()=>{spaceDown=false;vp.classList.remove('space-pan');});
+window.addEventListener('resize',()=>{ensureOnscreen(selected);transform();});
+build();migrateLayout();render('root');if(state.camera){camera={...state.camera};transform();}else fit(visible,true);$('#save-status').textContent=storageOK?'本机已暂存':'请保存白板文件';
+})();
+
+;
+(() => {
+'use strict';
+const api=window.Whiteboard;
+if(!api)throw new Error('白板编辑接口未加载');
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const role=q=>q.audience==='joint'?'client':q.audience;
+const snapshot=()=>api.getSnapshot();
+let editingId=null, deletingId=null, noticeTimer;
+function option(value,label){const el=document.createElement('option');el.value=value;el.textContent=label;return el;}
+function fill(select,items,value){select.replaceChildren(...items.map(item=>option(item.id,item.title)));select.value=items.some(item=>item.id===value)?value:(items[0]?.id||'');}
+function questionLabel(q){return q.title+' · '+q.id;}
+function setError(id,message){const el=$(id);el.textContent=message||'';el.hidden=!message;}
+function notice(message){const el=$('#toast');el.textContent=message;el.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>el.hidden=true,4500);}
+function closeDialogs(){for(const dialog of $$('dialog[open]'))dialog.close();}
+function invoke(fn,errorId){try{return fn();}catch(error){if(errorId)setError(errorId,error.message||'操作未完成');else notice(error.message||'操作未完成');return false;}}
+function sync(){const s=snapshot(),q=s.questions.find(q=>q.id===s.selectedQuestionId);document.body.classList.toggle('is-editing',s.editing);$('.edit-entry').hidden=s.editing;$('.edit-entry').setAttribute('aria-pressed',String(s.editing));$('#edit-toolbar').hidden=!s.editing;$('#edit-selection').hidden=!s.editing||!q;$('#direct-connection-type').value=s.connectionType||'related';if(q){$('#edit-selection-title').textContent=q.title;$('#edit-selection-title').title=q.title;}
+ $('[data-edit-act="align-detail"]').textContent=s.selectedNodeKind==='question-detail'?'对齐问题框':'对齐子框';$('[data-edit-act="undo"]').disabled=!s.canUndo;$('[data-edit-act="redo"]').disabled=!s.canRedo;$('[data-edit-act="connect"]').disabled=s.questions.filter(q=>q.moduleId===s.focusModule).length<2;
+}
+function excludedParents(questions,id){const excluded=new Set(id?[id]:[]);let changed=true;while(changed){changed=false;for(const q of questions)if(q.parentId&&excluded.has(q.parentId)&&!excluded.has(q.id)){excluded.add(q.id);changed=true;}}return excluded;}
+function refreshParents(preferred=$('#question-parent').value){const s=snapshot(),moduleId=$('#question-module').value,audience=$('#question-audience').value,excluded=excludedParents(s.questions,editingId);const choices=s.questions.filter(q=>q.moduleId===moduleId&&role(q)===role({audience})&&!excluded.has(q.id));fill($('#question-parent'),[{id:'',title:'无，作为本模块的独立问题'},...choices.map(q=>({id:q.id,title:questionLabel(q)}))],preferred);}
+function openQuestion(kind){const s=snapshot(),selected=s.questions.find(q=>q.id===s.selectedQuestionId);editingId=kind==='modify'?selected?.id:null;if(kind!=='add'&&!selected)return;const current=editingId?selected:null,parent=kind==='add-child'?selected:null;$('#question-form').reset();setError('#question-error','');$('#question-dialog-title').textContent=current?'问题属性':parent?'新增子问题':'新增问题';$('#question-submit').textContent=current?'保存修改':'添加问题';$('#question-title').value=current?.title||'';$('#question-prompt').value=current?.prompt||'';fill($('#question-module'),s.modules,current?.moduleId||parent?.moduleId||s.focusModule);$('#question-audience').value=current?.audience||parent?.audience||'pending';refreshParents(current?.parentId||parent?.id||'');closeDialogs();$('#question-dialog').showModal();$('#question-title').focus();}
+function questionFields(){const fields={title:$('#question-title').value.trim(),prompt:$('#question-prompt').value.trim(),moduleId:$('#question-module').value,audience:$('#question-audience').value,parentId:$('#question-parent').value||null};if(!fields.title||!fields.prompt)throw new Error('请填写问题标题和完整提问。');return fields;}
+$('#question-form').addEventListener('submit',e=>{e.preventDefault();setError('#question-error','');invoke(()=>{const fields=questionFields();if(editingId)api.updateQuestion(editingId,fields);else api.addQuestion(fields);$('#question-dialog').close();},'#question-error');});
+$('#question-module').addEventListener('change',()=>refreshParents());$('#question-audience').addEventListener('change',()=>refreshParents());
+$('#direct-connection-type').addEventListener('change',e=>invoke(()=>api.setConnectionType(e.target.value)));
+function connectionFields(){return {sourceId:$('#connection-source').value,targetId:$('#connection-target').value,type:$('#connection-type').value};}
+function connectionExists(fields,s=snapshot()){if(fields.type==='parent')return s.questions.some(q=>q.id===fields.targetId&&q.parentId===fields.sourceId);return s.connections.some(c=>(c.sourceId===fields.sourceId&&c.targetId===fields.targetId)||(c.sourceId===fields.targetId&&c.targetId===fields.sourceId));}
+function syncConnectionButtons(){const f=connectionFields(),exists=connectionExists(f),valid=!!f.sourceId&&!!f.targetId;$('#connection-remove').disabled=!valid||!exists;$('#connection-submit').disabled=!valid||exists;}
+function refreshConnectionTargets(preferred=$('#connection-target').value){const s=snapshot(),f=connectionFields(),source=s.questions.find(q=>q.id===f.sourceId);const ancestors=new Set();let parent=source;while(parent?.parentId&&!ancestors.has(parent.parentId)){ancestors.add(parent.parentId);parent=s.questions.find(q=>q.id===parent.parentId);}const choices=source?s.questions.filter(q=>q.moduleId===source.moduleId&&q.id!==source.id&&(f.type==='related'||(role(q)===role(source)&&!ancestors.has(q.id)))):[];fill($('#connection-target'),choices.map(q=>({id:q.id,title:questionLabel(q)})),preferred);$('#connection-source-label').textContent=f.type==='parent'?'上级问题':'从问题';$('#connection-target-label').textContent=f.type==='parent'?'子问题':'关联到';setError('#connection-error',choices.length?'':f.type==='parent'?'当前没有可连接的同确认方问题。跨确认方请使用「问题关联」。':'当前模块没有其他可关联的问题。');syncConnectionButtons();}
+function openConnection(){const s=snapshot(),qs=s.questions.filter(q=>q.moduleId===s.focusModule);if(qs.length<2){notice('当前模块至少需要两个问题才能连线。');return;}$('#connection-form').reset();$('#connection-type').value=s.connectionType||'related';setError('#connection-error','');fill($('#connection-source'),qs.map(q=>({id:q.id,title:questionLabel(q)})),s.selectedQuestionId);refreshConnectionTargets();closeDialogs();$('#connection-dialog').showModal();}
+$('#connection-source').addEventListener('change',()=>{setError('#connection-error','');refreshConnectionTargets();});$('#connection-type').addEventListener('change',()=>{setError('#connection-error','');refreshConnectionTargets();});$('#connection-target').addEventListener('change',()=>{setError('#connection-error','');syncConnectionButtons();});
+$('#connection-form').addEventListener('submit',e=>{e.preventDefault();setError('#connection-error','');invoke(()=>{api.connect(connectionFields());$('#connection-dialog').close();},'#connection-error');});
+function openDelete(){const s=snapshot(),q=s.questions.find(q=>q.id===s.selectedQuestionId);if(!q)return;deletingId=q.id;$('#delete-question-title').textContent=q.title;setError('#delete-error','');closeDialogs();$('#delete-dialog').showModal();}
+$('#delete-form').addEventListener('submit',e=>{e.preventDefault();setError('#delete-error','');invoke(()=>{api.deleteQuestion(deletingId);$('#delete-dialog').close();deletingId=null;},'#delete-error');});
+document.addEventListener('click',e=>{const el=e.target.closest('[data-edit-act],[data-act="edit-mode"]');if(!el)return;if(el.dataset.act==='edit-mode'){invoke(()=>api.setEditMode(!snapshot().editing));return;}const action=el.dataset.editAct;if(action==='close-dialog'){el.closest('dialog')?.close();return;}if(!snapshot().editing)return;
+ if(action==='align-detail')invoke(()=>api.alignDetail());else if(action==='add-child')invoke(()=>api.quickAddChild(snapshot().selectedQuestionId));else if(['add','modify'].includes(action))invoke(()=>openQuestion(action));else if(action==='connect')invoke(openConnection);else if(action==='delete')invoke(openDelete);else if(action==='disconnect'){setError('#connection-error','');invoke(()=>{api.disconnect(connectionFields());$('#connection-dialog').close();},'#connection-error');}else if(action==='undo'||action==='redo')invoke(()=>api[action]());else if(action==='layout')invoke(()=>api.autoLayout());
+});
+document.addEventListener('keydown',e=>{if(!snapshot().editing||e.target.closest('input,textarea,select,dialog,[contenteditable="true"]'))return;const mod=e.ctrlKey||e.metaKey;if(mod&&e.key.toLowerCase()==='z'){e.preventDefault();invoke(()=>e.shiftKey?api.redo():api.undo());}else if(mod&&e.key.toLowerCase()==='y'){e.preventDefault();invoke(()=>api.redo());}},true);
+window.addEventListener('whiteboard:change',sync);sync();
+})();
+</script>
+</body></html>

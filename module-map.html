@@ -97,6 +97,7 @@ a.dependency:hover { border-color: var(--accent); text-decoration: underline; te
 .views { display: inline-flex; gap: 3px; padding: 3px; border: 1px solid var(--line); background: #e6ecf3; border-radius: 8px; }
 .views button { border: 1px solid transparent; border-radius: 5px; padding: 4px 11px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 660; }
 .views button[aria-pressed="true"] { background: var(--paper); color: #214472; border-color: var(--line); box-shadow: 0 1px 2px #1d355210; }
+.comparison-entry { color: #214472; font-size: 14px; font-weight: 660; text-underline-offset: 4px; }
 .view-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .legend .checked { border-color: #527197; background: #e2eaf5; color: #214472; }
 #module-regions .overview { margin-top: 16px; }
@@ -182,6 +183,7 @@ footer { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 29px;
         <button type="button" aria-pressed="false" aria-controls="dependency-map" id="view-dependencies">依赖顺序</button>
       </div>
       <p class="legend"><i class="checked" aria-hidden="true">✓</i>点击卡片勾选或取消完成。</p>
+      <a class="comparison-entry" href="./shiyan-design.html">石岩设计方案</a>
     </div>
     <div class="actions">
       <button class="secondary" id="export-marks" type="button">导出标记</button>
