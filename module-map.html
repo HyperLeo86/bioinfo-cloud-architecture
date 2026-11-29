@@ -13,8 +13,6 @@
   --ink: #18293d;
   --muted: #4d5d70;
   --line: #d8e1eb;
-  --success: #207347;
-  --success-line: #3d9762;
   --font: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
@@ -58,10 +56,10 @@ h1 { font-size: clamp(31px, 3.1vw, 47px); letter-spacing: -.045em; font-weight: 
 .connector i { width: calc(100% - 3px); border-top: 1px solid #65778c; position: relative; }
 .connector i::after { content: ""; position: absolute; inset: -4px 0 auto auto; width: 6px; height: 6px; border-right: 1px solid #65778c; border-top: 1px solid #65778c; transform: rotate(45deg); }
 .overview-note { grid-column: 1 / -1; margin-top: -10px; color: var(--muted); font-size: 14px; }
-.mark-bar { margin-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px 15px; flex-wrap: wrap; }
+.mark-bar { margin-top: 18px; display: flex; align-items: center; justify-content: space-between; gap: 8px 15px; flex-wrap: wrap; }
 .legend { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
 .legend i { display: grid; place-items: center; width: 17px; height: 17px; background: white; border: 1px solid #8192a6; border-radius: 4px; font-style: normal; }
-.legend i.checked { color: white; background: var(--success); border-color: var(--success); font-weight: 750; }
+.legend i.checked { font-weight: 750; }
 .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .secondary, .primary { display: inline-flex; align-items: center; justify-content: center; padding: 5px 10px; min-height: 34px; border: 1px solid #c0ccda; border-radius: 6px; color: var(--ink); background: var(--paper); font-size: 14px; font-weight: 660; }
 .secondary:hover { border-color: #52677f; background: #f4f7fa; }
@@ -76,32 +74,65 @@ h1 { font-size: clamp(31px, 3.1vw, 47px); letter-spacing: -.045em; font-weight: 
 .region-header { padding: 17px 20px; border-bottom: 1px solid var(--edge); border-radius: 13px 13px 0 0; background: var(--wash); color: var(--accent); display: flex; align-items: center; gap: 15px; flex-wrap: wrap; }
 .region-header h2 { display: inline-flex; align-items: center; gap: 9px; font-size: 25px; letter-spacing: -.022em; }
 .region-header p { color: var(--muted); }
-.groups { padding: 0 20px 20px; }
-.group { padding-top: 19px; }
-.group + .group { border-top: 1px solid var(--line); margin-top: 19px; }
-.group h3 { color: var(--accent); font-size: 18px; margin-bottom: 10px; }
-.cards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 11px; align-items: start; }
-.module { position: relative; display: flex; flex-direction: column; gap: 7px; min-height: 150px; border: 1px solid var(--edge); border-bottom: 2px solid #d9e2ec; border-radius: 10px; background: var(--paper); padding: 13px 14px; box-shadow: 0 2px 5px #22364e08; }
-.module[data-completed="true"] { border-bottom-color: var(--success-line); }
+.groups { padding: 0 16px 16px; }
+.group { padding-top: 14px; }
+.group + .group { border-top: 1px solid var(--line); margin-top: 14px; }
+.group h3 { color: var(--accent); font-size: 17px; margin-bottom: 8px; }
+.cards { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; align-items: stretch; }
+.module { position: relative; display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--edge); border-radius: 8px; background: var(--paper); padding: 9px 11px; box-shadow: 0 2px 5px #22364e08; }
+.module:hover { border-color: var(--accent); }
+.module[data-completed="true"], .graph-node[data-completed="true"] { background: color-mix(in srgb, var(--accent) 16%, var(--paper)); border-color: color-mix(in srgb, var(--accent) 55%, var(--edge)); }
 .module:target { outline: 2px solid var(--accent); outline-offset: 2px; }
-.module h4 { padding-right: 30px; font-size: 17px; }
-.module > p { color: var(--muted); }
-.dependencies { display: flex; gap: 5px 6px; flex-wrap: wrap; align-items: center; margin-top: auto; font-size: 14px; }
+.module h4 { padding-right: 25px; font-size: 16px; }
+.module > p { color: var(--muted); font-size: 14px; line-height: 1.55; }
+.dependencies { display: flex; gap: 3px 4px; flex-wrap: wrap; align-items: center; margin-top: auto; padding-top: 3px; font-size: 13px; }
 .dependency-label { color: var(--muted); font-weight: 660; }
-.dependency { color: var(--accent); background: var(--wash); border: 1px solid var(--edge); border-radius: 5px; padding: 0 6px; text-decoration: none; }
+.dependency { position: relative; z-index: 1; color: var(--accent); background: var(--wash); border: 1px solid var(--edge); border-radius: 5px; padding: 0 5px; text-decoration: none; }
 a.dependency:hover { border-color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .dependency-note { color: var(--muted); }
-.toggle { position: absolute; display: grid; place-items: center; top: 8px; right: 9px; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 6px; background: transparent; }
-.toggle:hover { background: #eff4f8; }
-.toggle span { display: grid; place-items: center; width: 19px; height: 19px; font-size: 14px; line-height: 1; font-weight: 800; color: white; background: white; border: 1px solid #7a8da3; border-radius: 4px; }
-.toggle[aria-pressed="true"] span { color: white; background: var(--success); border-color: var(--success); }
-.confirm { background: #f7f9fc; border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; margin-top: 3px; font-size: 14px; }
-.confirm p { margin-bottom: 6px; }
-.confirm-error { color: #982d24; margin-top: 6px; }
+.toggle { position: absolute; inset: 0; width: 100%; border: 0; border-radius: inherit; background: transparent; }
+.toggle .check { position: absolute; top: 9px; right: 10px; }
+.check { display: grid; place-items: center; width: 17px; height: 17px; flex: 0 0 17px; font-size: 13px; line-height: 1; font-weight: 800; color: var(--accent); background: #ffffffbb; border: 1px solid #8999ad; border-radius: 4px; }
+[aria-pressed="true"] > .check { color: #fff; background: var(--accent); border-color: var(--accent); }
+.views { display: inline-flex; gap: 3px; padding: 3px; border: 1px solid var(--line); background: #e6ecf3; border-radius: 8px; }
+.views button { border: 1px solid transparent; border-radius: 5px; padding: 4px 11px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 660; }
+.views button[aria-pressed="true"] { background: var(--paper); color: #214472; border-color: var(--line); box-shadow: 0 1px 2px #1d355210; }
+.view-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.legend .checked { border-color: #527197; background: #e2eaf5; color: #214472; }
+#module-regions .overview { margin-top: 16px; }
+main:has(#dependency-map:not([hidden])) { padding-top: 24px; }
+.graph-panel { margin-top: 16px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 4px 16px #1d35520b; }
+.graph-header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 16px; padding: 12px 15px 10px; border-bottom: 1px solid var(--line); }
+.graph-header h2 { font-size: 19px; }
+.graph-header p { color: var(--muted); font-size: 14px; }
+.graph-key { margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 5px 12px; list-style: none; }
+.graph-key li { display: flex; align-items: center; gap: 5px; font-weight: 660; color: var(--accent); font-size: 13px; }
+.graph-key i { flex-basis: 11px; width: 11px; height: 11px; }
+.graph-key i::after { width: 4px; height: 4px; }
+.graph-viewport { overflow-x: auto; overscroll-behavior-inline: contain; border-radius: 0 0 12px 12px; }
+.graph-board { --rail-top: 38px; --rail-bottom: 35px; position: relative; isolation: isolate; min-width: 1242px; }
+.edge-canvas { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.graph-stages { position: relative; display: grid; grid-template-columns: repeat(var(--stages), minmax(0,1fr)); gap: 36px; padding: 12px 12px var(--rail-bottom); }
+.stage { min-width: 0; }
+.stage-header { height: 40px; border-radius: 6px; padding: 6px 7px; border: 1px solid #d6e1eb; background: #edf2f7; display: flex; align-items: center; gap: 6px; }
+.stage-header strong { font-size: 13px; }
+.stage-number { font: 700 12px/1.4 ui-monospace, monospace; color: #335477; background: #dae6f2; padding: 2px 4px; border-radius: 4px; }
+.stage-groups { display: grid; gap: 5px; margin-top: var(--rail-top); }
+.stage-group { min-width: 0; display: grid; gap: 2px; padding: 3px; background: color-mix(in srgb, var(--wash) 70%, white); border-radius: 6px; }
+.stage-group h4 { padding: 1px 4px 0; font-size: 12px; line-height: 1.4; color: var(--accent); }
+.graph-node { display: flex; align-items: center; justify-content: space-between; gap: 3px; position: relative; z-index: 2; min-height: 26px; text-align: left; width: 100%; padding: 2px 5px; border: 1px solid var(--edge); border-left: 3px solid var(--accent); border-radius: 5px; background: var(--paper); color: var(--ink); font-size: 13px; font-weight: 660; line-height: 1.4; }
+.graph-node .check { width: 13px; height: 13px; flex-basis: 13px; font-size: 10px; }
+.graph-node[data-related] { border-color: var(--accent); }
+.graph-node:hover { box-shadow: 0 0 0 1px var(--accent); }
+.graph-tooltip { position: fixed; z-index: 4; pointer-events: none; width: min(310px,calc(100vw - 24px)); border: 1px solid #c5d3e3; background: #fff; border-radius: 8px; box-shadow: 0 5px 15px #192d4b25; padding: 9px 11px; font-size: 14px; color: var(--muted); }
+.graph-tooltip strong { color: var(--ink); display: block; }
 .future { margin-top: 15px; padding: 8px 11px; color: var(--muted); background: var(--wash); border-radius: 7px; font-size: 14px; }
 .future strong { color: var(--accent); margin-right: 7px; }
 footer { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 29px; color: var(--muted); font-size: 14px; }
-@media (max-width: 1100px) {
+@media (max-width: 1220px) {
+  .cards { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media (max-width: 930px) {
   .shell { width: calc(100% - 44px); }
   .cards { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
@@ -118,7 +149,6 @@ footer { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 29px;
 @media (max-width: 560px) {
   .shell { width: calc(100% - 24px); }
   .cards { grid-template-columns: 1fr; }
-  .module { min-height: 0; }
   .groups { padding-inline: 11px; }
   .region-header { padding: 12px; gap: 6px; }
   .area-link { padding-inline: 7px; font-size: 14px; }
@@ -145,6 +175,31 @@ footer { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 29px;
     <p>查看产品功能与建设任务，沿依赖定位共用能力，并记录人工确认的完成状态。</p>
   </header>
 
+  <section class="mark-bar" aria-label="完成标记与备份">
+    <div class="view-tools">
+      <div class="views" role="group" aria-label="展示方式">
+        <button type="button" aria-pressed="true" aria-controls="module-regions" id="view-regions">功能分区</button>
+        <button type="button" aria-pressed="false" aria-controls="dependency-map" id="view-dependencies">依赖顺序</button>
+      </div>
+      <p class="legend"><i class="checked" aria-hidden="true">✓</i>点击卡片勾选或取消完成。</p>
+    </div>
+    <div class="actions">
+      <button class="secondary" id="export-marks" type="button">导出标记</button>
+      <button class="secondary" id="select-backup" type="button">恢复标记</button>
+      <input id="backup-file" type="file" accept=".json,application/json" hidden>
+    </div>
+    <p class="notice" id="mark-notice" role="status"></p>
+    <div class="restore" id="restore-panel" hidden>
+      <p>将用此备份替换当前浏览器的完成标记。确认恢复？</p>
+      <div class="actions">
+        <button class="primary" id="restore-confirm" type="button">确认恢复</button>
+        <button class="secondary" id="restore-cancel" type="button">取消</button>
+      </div>
+    </div>
+  </section>
+
+  <noscript><p>此模块地图需要启用 JavaScript 才能显示模块并保存完成标记。</p></noscript>
+  <div id="module-regions">
   <section class="overview" aria-label="项目分区与主要关系">
     <div>
       <h2>四大区域</h2>
@@ -164,25 +219,26 @@ footer { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 29px;
     <p class="overview-note">四大区域按职责划分，部署边界可另行确定。依赖标签用于定位支撑模块，勾选完成由使用者独立确认。</p>
   </section>
 
-  <section class="mark-bar" aria-label="完成标记与备份">
-    <p class="legend"><i class="checked" aria-hidden="true">✓</i><i aria-hidden="true"></i>勾选表示人工确认完成；未勾选表示尚未标记。</p>
-    <div class="actions">
-      <button class="secondary" id="export-marks" type="button">导出标记</button>
-      <button class="secondary" id="select-backup" type="button">恢复标记</button>
-      <input id="backup-file" type="file" accept=".json,application/json" hidden>
-    </div>
-    <p class="notice" id="mark-notice" role="status"></p>
-    <div class="restore" id="restore-panel" hidden>
-      <p>将用此备份替换当前浏览器的完成标记。确认恢复？</p>
-      <div class="actions">
-        <button class="primary" id="restore-confirm" type="button">确认恢复</button>
-        <button class="secondary" id="restore-cancel" type="button">取消</button>
+  </div>
+  <section class="graph-panel" id="dependency-map" aria-labelledby="graph-heading" hidden>
+    <header class="graph-header">
+      <h2 id="graph-heading">模块依赖顺序</h2>
+      <p>从左向右阅读。箭头从依赖项指向使用它的模块，同列模块可并行安排。悬停或聚焦可看说明。</p>
+      <ul class="graph-key" aria-label="分区颜色">
+        <li class="teal"><i class="area-symbol" aria-hidden="true"></i>公共运行能力</li>
+        <li class="purple"><i class="area-symbol" aria-hidden="true"></i>配置与注册管理</li>
+        <li class="orange"><i class="area-symbol" aria-hidden="true"></i>内部业务后台</li>
+        <li class="blue"><i class="area-symbol" aria-hidden="true"></i>客户前台</li>
+      </ul>
+    </header>
+    <div class="graph-viewport" tabindex="0" aria-label="依赖顺序图，可横向滚动">
+      <div class="graph-board">
+        <canvas class="edge-canvas" aria-hidden="true"></canvas>
+        <div class="graph-stages"></div>
       </div>
     </div>
+    <div class="graph-tooltip" aria-hidden="true" hidden><strong></strong><p></p></div>
   </section>
-
-  <noscript><p>此模块地图需要启用 JavaScript 才能显示模块并保存完成标记。</p></noscript>
-  <div id="module-regions"></div>
   <footer>完成标记保存在当前浏览器，可通过导出和恢复在浏览器之间迁移。</footer>
 </main>
 
@@ -290,8 +346,8 @@ const regions = JSON.parse(document.getElementById("module-data").textContent);
 const modules = new Map();
 for (const region of regions) {
   for (const group of region.groups) {
-    for (const [id, name] of group.modules) {
-      modules.set(id, { name, tone: region.tone });
+    for (const [id, name, description, dependencies] of group.modules) {
+      modules.set(id, { name, description, dependencies, region });
     }
   }
 }
@@ -300,6 +356,7 @@ const storageKey = "skyao.module-map.completion";
 const backupFormat = "skyao-module-completion";
 const defaults = { "parameter-registry": true, "image-engine": true };
 const cards = new Map();
+const graphNodes = new Map();
 const notice = document.getElementById("mark-notice");
 const exportButton = document.getElementById("export-marks");
 const restoreButton = document.getElementById("select-backup");
@@ -307,7 +364,6 @@ const backupFile = document.getElementById("backup-file");
 const restorePanel = document.getElementById("restore-panel");
 const restoreConfirm = document.getElementById("restore-confirm");
 let marks = {};
-let openCard = null;
 let pendingBackup = null;
 
 function element(tag, className, text) {
@@ -355,9 +411,9 @@ function paintMarks() {
   for (const [id, card] of cards) {
     const done = completed(id);
     card.article.dataset.completed = String(done);
-    card.toggle.setAttribute("aria-pressed", String(done));
-    card.check.textContent = done ? "✓" : "";
+    paintMark(card.toggle, done);
   }
+  for (const [id, node] of graphNodes) paintMark(node, completed(id));
 }
 
 function saveMarks(values) {
@@ -375,14 +431,28 @@ function reloadMarks() {
   }
 }
 
-function closeConfirmation(returnFocus = false) {
-  if (!openCard) return;
-  const card = openCard;
-  openCard = null;
-  card.confirmation.hidden = true;
-  card.error.hidden = true;
-  card.toggle.setAttribute("aria-expanded", "false");
-  if (returnFocus) card.toggle.focus();
+function paintMark(control, done) {
+  control.dataset.completed = String(done);
+  control.setAttribute("aria-pressed", String(done));
+  control.querySelector(".check").textContent = done ? "✓" : "";
+}
+
+function markButton(className, id, name) {
+  const toggle = button(className);
+  toggle.setAttribute("aria-label", name + " · 完成标记");
+  const check = element("span", "check");
+  check.setAttribute("aria-hidden", "true");
+  toggle.append(check);
+  toggle.addEventListener("click", () => {
+    try {
+      const latest = readMarks();
+      saveMarks({ ...latest, [id]: !completed(id, latest) });
+      setNotice("");
+    } catch {
+      setNotice("保存失败。请检查浏览器存储设置，或通过备份恢复。", true);
+    }
+  });
+  return toggle;
 }
 
 function makeCard([id, name, description, dependencies, dependencyNote]) {
@@ -393,74 +463,20 @@ function makeCard([id, name, description, dependencies, dependencyNote]) {
   title.id = article.id + "-title";
   article.setAttribute("aria-labelledby", title.id);
 
-  const toggle = button("toggle");
-  toggle.setAttribute("aria-label", name + " · 完成标记");
-  toggle.setAttribute("aria-expanded", "false");
-  const check = element("span");
-  check.setAttribute("aria-hidden", "true");
-  toggle.append(check);
+  const toggle = markButton("toggle", id, name);
 
   const links = element("div", "dependencies");
   links.append(element("span", "dependency-label", "依赖"));
   for (const dependencyId of dependencies) {
     const target = modules.get(dependencyId);
-    const link = element("a", "dependency " + target.tone, target.name);
+    const link = element("a", "dependency " + target.region.tone, target.name);
     link.href = "#module-" + dependencyId;
     links.append(link);
   }
   if (dependencyNote) links.append(element("span", "dependency-note", dependencyNote));
 
-  const confirmation = element("div", "confirm");
-  confirmation.id = article.id + "-confirmation";
-  confirmation.hidden = true;
-  toggle.setAttribute("aria-controls", confirmation.id);
-  const question = element("p");
-  const controls = element("div", "actions");
-  const accept = button("primary");
-  const cancel = button("secondary", "取消");
-  const error = element("p", "confirm-error");
-  error.setAttribute("role", "alert");
-  error.hidden = true;
-  controls.append(accept, cancel);
-  confirmation.append(question, controls, error);
-
-  const card = { article, toggle, check, confirmation, error };
-  cards.set(id, card);
-  let next = false;
-
-  toggle.addEventListener("click", () => {
-    if (openCard === card) {
-      closeConfirmation(true);
-      return;
-    }
-    closeConfirmation();
-    reloadMarks();
-    next = !completed(id);
-    question.textContent = next ? `确认将“${name}”标记为完成？` : `确认取消“${name}”的完成标记？`;
-    accept.textContent = next ? "确认完成" : "确认取消标记";
-    openCard = card;
-    confirmation.hidden = false;
-    toggle.setAttribute("aria-expanded", "true");
-    accept.focus();
-  });
-
-  accept.addEventListener("click", () => {
-    try {
-      saveMarks({ ...readMarks(), [id]: next });
-      closeConfirmation(true);
-      setNotice("");
-    } catch {
-      error.textContent = "保存失败。请检查浏览器存储设置，或通过备份恢复。";
-      error.hidden = false;
-    }
-  });
-
-  cancel.addEventListener("click", () => closeConfirmation(true));
-  confirmation.addEventListener("keydown", event => {
-    if (event.key === "Escape") closeConfirmation(true);
-  });
-
-  article.append(title, element("p", "", description), links, toggle, confirmation);
+  cards.set(id, { article, toggle });
+  article.append(title, element("p", "", description), links, toggle);
   return article;
 }
 
@@ -492,6 +508,254 @@ for (const region of regions) {
   }
   section.append(header, groups);
   map.append(section);
+}
+
+const dependencyMap = document.getElementById("dependency-map");
+const graphBoard = dependencyMap.querySelector(".graph-board");
+const graphStages = dependencyMap.querySelector(".graph-stages");
+const edgeCanvas = dependencyMap.querySelector("canvas");
+const tooltip = dependencyMap.querySelector(".graph-tooltip");
+const regionViewButton = document.getElementById("view-regions");
+const dependencyViewButton = document.getElementById("view-dependencies");
+const stagesById = new Map();
+const stageNames = ["无前置依赖", "基础定义", "数据与入口", "项目与执行", "能力组合", "集成与交付", "应用入口"];
+const orderedRegions = [...regions].reverse();
+
+function dependencyStage(id, visiting = new Set()) {
+  if (stagesById.has(id)) return stagesById.get(id);
+  if (visiting.has(id)) throw new Error("Cyclic module dependency");
+  visiting.add(id);
+  const level = Math.max(0, ...modules.get(id).dependencies.map(dependency => dependencyStage(dependency, visiting) + 1));
+  visiting.delete(id);
+  stagesById.set(id, level);
+  return level;
+}
+
+const edgeList = [];
+let activeId = null;
+let frame = 0;
+
+function requestEdges() {
+  if (dependencyMap.hidden || frame) return;
+  frame = requestAnimationFrame(() => {
+    frame = 0;
+    drawEdges();
+  });
+}
+
+function focusModule(id) {
+  activeId = id;
+  const info = id && modules.get(id);
+  tooltip.hidden = !info;
+  if (info) {
+    tooltip.querySelector("strong").textContent = info.name;
+    tooltip.querySelector("p").textContent = info.description;
+    positionTooltip();
+  }
+  const neighbors = new Set();
+  for (const { from, to } of edgeList) {
+    if (from === id) neighbors.add(to);
+    if (to === id) neighbors.add(from);
+  }
+  for (const [key, node] of graphNodes) node.toggleAttribute("data-related", neighbors.has(key));
+  requestEdges();
+}
+
+function positionTooltip() {
+  if (tooltip.hidden || !activeId) return;
+  const anchor = graphNodes.get(activeId).getBoundingClientRect();
+  const viewport = graphBoard.parentElement.getBoundingClientRect();
+  const onScreen = anchor.bottom > 65 && anchor.top < innerHeight &&
+    anchor.right > viewport.left && anchor.left < viewport.right;
+  tooltip.style.visibility = onScreen ? "visible" : "hidden";
+  const left = Math.max(12, Math.min(anchor.left, innerWidth - tooltip.offsetWidth - 12));
+  const below = anchor.bottom + 7;
+  const top = below + tooltip.offsetHeight <= innerHeight - 12 ? below : anchor.top - tooltip.offsetHeight - 7;
+  tooltip.style.left = left + "px";
+  tooltip.style.top = Math.max(8, top) + "px";
+}
+
+function makeGraph() {
+  const stages = [];
+  for (const [id, info] of modules) {
+    const level = dependencyStage(id);
+    (stages[level] ??= []).push(id);
+    for (const from of info.dependencies) {
+      edgeList.push({ from, to: id, skip: level - dependencyStage(from) > 1 });
+    }
+  }
+  graphStages.style.setProperty("--stages", stages.length);
+  stages.forEach((ids, index) => {
+    const section = element("section", "stage");
+    const header = element("h3", "stage-header");
+    header.append(element("span", "stage-number", String(index + 1).padStart(2, "0")),
+      element("strong", "", stageNames[index] ?? ("第" + (index + 1) + "阶段")));
+    const groups = element("div", "stage-groups");
+
+    for (const region of orderedRegions) {
+      const members = ids.filter(id => modules.get(id).region === region);
+      if (!members.length) continue;
+      const group = element("div", "stage-group " + region.tone);
+      group.append(element("h4", "", region.name));
+      for (const id of members) {
+        const info = modules.get(id);
+        const node = markButton("graph-node " + region.tone, id, info.name);
+        node.prepend(element("span", "", info.name));
+        node.setAttribute("aria-description", info.description);
+        node.addEventListener("pointerenter", () => focusModule(id));
+        node.addEventListener("pointerleave", () => {
+          if (activeId === id && !node.matches(":focus-visible")) focusModule(null);
+        });
+        node.addEventListener("focus", () => focusModule(id));
+        node.addEventListener("blur", () => {
+          if (activeId === id && !node.matches(":hover")) focusModule(null);
+        });
+        node.addEventListener("keydown", event => {
+          if (event.key === "Escape") focusModule(null);
+        });
+        graphNodes.set(id, node);
+        group.append(node);
+      }
+      groups.append(group);
+    }
+
+    section.append(header, groups);
+    graphStages.append(section);
+  });
+}
+
+function roundedPath(ctx, points) {
+  ctx.moveTo(...points[0]);
+  for (let i = 1; i < points.length - 1; i++) {
+    const [x, y] = points[i];
+    const [px, py] = points[i - 1];
+    const [nx, ny] = points[i + 1];
+    const radius = Math.min(7, Math.hypot(px - x, py - y) / 2, Math.hypot(nx - x, ny - y) / 2);
+    ctx.lineTo(x + Math.sign(px - x) * radius, y + Math.sign(py - y) * radius);
+    ctx.quadraticCurveTo(x, y, x + Math.sign(nx - x) * radius, y + Math.sign(ny - y) * radius);
+  }
+  ctx.lineTo(...points.at(-1));
+}
+
+function drawEdges() {
+  const board = graphBoard.getBoundingClientRect();
+  if (!board.width || !board.height) return;
+  const scale = Math.min(devicePixelRatio || 1, 2);
+  edgeCanvas.width = Math.ceil(board.width * scale);
+  edgeCanvas.height = Math.ceil(board.height * scale);
+  edgeCanvas.style.width = board.width + "px";
+  edgeCanvas.style.height = board.height + "px";
+  const ctx = edgeCanvas.getContext("2d");
+  if (!ctx) return;
+  ctx.scale(scale, scale);
+  ctx.lineJoin = "round";
+  const boxes = new Map();
+  for (const [id, node] of graphNodes) {
+    const rect = node.getBoundingClientRect();
+    boxes.set(id, {
+      left: rect.left - board.left,
+      right: rect.right - board.left,
+      middle: (rect.top + rect.bottom) / 2 - board.top,
+      height: rect.height,
+    });
+  }
+
+  const outgoing = new Map();
+  const incoming = new Map();
+  const routes = edgeList.map(edge => {
+    const route = { ...edge, source: boxes.get(edge.from), target: boxes.get(edge.to) };
+    if (!outgoing.has(edge.from)) outgoing.set(edge.from, []);
+    if (!incoming.has(edge.to)) incoming.set(edge.to, []);
+    outgoing.get(edge.from).push(route);
+    incoming.get(edge.to).push(route);
+    return route;
+  });
+
+  function distributePorts(bundles, neighbor, endpoint, property) {
+    for (const bundle of bundles.values()) {
+      bundle.sort((a, b) => a[neighbor].middle - b[neighbor].middle);
+      bundle.forEach((route, i) => {
+        const spread = Math.min(route[endpoint].height - 9, (bundle.length - 1) * 5);
+        route[property] = route[endpoint].middle + (bundle.length === 1 ? 0 : spread * (i / (bundle.length - 1) - .5));
+      });
+    }
+  }
+  distributePorts(outgoing, "target", "source", "y1");
+  distributePorts(incoming, "source", "target", "y2");
+
+  const topRoutes = routes.filter(route => route.skip && (route.y1 + route.y2) / 2 < board.height / 2);
+  const bottomRoutes = routes.filter(route => route.skip && !topRoutes.includes(route));
+  topRoutes.forEach((route, i) => { route.rail = 57 + i * 29 / Math.max(1, topRoutes.length - 1); });
+  bottomRoutes.forEach((route, i) => { route.rail = board.height - 31 + i * 24 / Math.max(1, bottomRoutes.length - 1); });
+
+  function drawRoute(route, highlight) {
+    const { source, target, y1, y2, rail, skip } = route;
+    const x1 = source.right + 1;
+    const x2 = target.left - 2;
+    const finish = x2 - (highlight ? 7 : 5);
+    const color = highlight ? "#264565" : "#526d89";
+    ctx.strokeStyle = ctx.fillStyle = color;
+    ctx.globalAlpha = highlight ? .96 : activeId ? .12 : skip ? .33 : .55;
+    ctx.lineWidth = highlight ? 1.9 : 1;
+    ctx.beginPath();
+    if (skip) {
+      const startLane = x1 + 7 + Math.abs(rail % 14);
+      const endLane = finish - 7 - Math.abs(rail % 14);
+      roundedPath(ctx, [[x1, y1], [startLane, y1], [startLane, rail], [endLane, rail], [endLane, y2], [finish, y2]]);
+    } else {
+      const mid = (x1 + finish) / 2;
+      ctx.moveTo(x1, y1);
+      ctx.bezierCurveTo(mid, y1, mid, y2, finish, y2);
+    }
+    ctx.stroke();
+    const half = highlight ? 3.8 : 2.5;
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(finish - .3, y2 - half);
+    ctx.lineTo(finish - .3, y2 + half);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  for (const route of routes) {
+    if (route.from !== activeId && route.to !== activeId) drawRoute(route, false);
+  }
+  for (const route of routes) {
+    if (route.from === activeId || route.to === activeId) drawRoute(route, true);
+  }
+}
+
+function showView(dependencies, updateUrl = false) {
+  map.hidden = dependencies;
+  dependencyMap.hidden = !dependencies;
+  regionViewButton.setAttribute("aria-pressed", String(!dependencies));
+  dependencyViewButton.setAttribute("aria-pressed", String(dependencies));
+  focusModule(null);
+  if (updateUrl) {
+    const url = new URL(location.href);
+    url.hash = "";
+    if (dependencies) url.searchParams.set("view", "dependencies");
+    else url.searchParams.delete("view");
+    history.replaceState(history.state, "", url);
+  }
+}
+
+try {
+  makeGraph();
+  new ResizeObserver(requestEdges).observe(graphBoard);
+  addEventListener("scroll", positionTooltip, { capture: true, passive: true });
+  addEventListener("resize", positionTooltip, { passive: true });
+  regionViewButton.addEventListener("click", () => showView(false, true));
+  dependencyViewButton.addEventListener("click", () => showView(true, true));
+  for (const link of document.querySelectorAll(".site-header nav a")) {
+    link.addEventListener("click", event => {
+      if (!dependencyMap.hidden && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) showView(false, true);
+    });
+  }
+  showView(new URL(location.href).searchParams.get("view") === "dependencies");
+} catch {
+  dependencyViewButton.disabled = true;
+  setNotice("依赖顺序暂时无法生成，请核对模块依赖。", true);
 }
 
 exportButton.addEventListener("click", () => {
@@ -541,7 +805,6 @@ restoreConfirm.addEventListener("click", () => {
   if (!pendingBackup) return;
   try {
     saveMarks(pendingBackup);
-    closeConfirmation();
     closeRestore(true);
     setNotice("已恢复完成标记。");
   } catch {
