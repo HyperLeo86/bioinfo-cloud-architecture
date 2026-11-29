@@ -81,7 +81,6 @@ h1 { font-size: clamp(31px, 3.1vw, 47px); letter-spacing: -.045em; font-weight: 
 .cards { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; align-items: stretch; }
 .module { position: relative; display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--edge); border-radius: 8px; background: var(--paper); padding: 9px 11px; box-shadow: 0 2px 5px #22364e08; }
 .module:hover { border-color: var(--accent); }
-.module[data-completed="true"], .graph-node[data-completed="true"] { background: color-mix(in srgb, var(--accent) 16%, var(--paper)); border-color: color-mix(in srgb, var(--accent) 55%, var(--edge)); }
 .module:target { outline: 2px solid var(--accent); outline-offset: 2px; }
 .module h4 { padding-right: 25px; font-size: 16px; }
 .module > p { color: var(--muted); font-size: 14px; line-height: 1.55; }
@@ -156,6 +155,51 @@ footer { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 29px;
   .relation { grid-template-columns: minmax(0,1.15fr) minmax(60px,.7fr) minmax(0,1fr); }
   .endpoint { padding-inline: 5px; }
 }
+.round-one { --round-bg: #fff7e6; --round-edge: #d9a441; --round-ink: #785015; }
+.round-two { --round-bg: #ecf8ef; --round-edge: #8bc79c; --round-ink: #22603b; }
+.round-badge { display: inline-block; flex: 0 0 auto; padding: 0 5px; border: 1px solid var(--round-edge); border-radius: 4px; background: var(--round-bg); color: var(--round-ink); font-size: 12px; font-weight: 700; line-height: 1.55; white-space: nowrap; }
+.round-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-top: 10px; }
+.notes-control { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 14px; font-weight: 660; }
+.notes-control input { width: 16px; height: 16px; accent-color: #21579d; margin: 0; }
+.round-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; color: var(--muted); font-size: 13px; }
+.round-legend .round-badge:not(:first-child) { margin-left: 5px; }
+.phase-notes { margin-top: 14px; padding: 14px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }
+.phase-notes h2 { margin-bottom: 10px; font-size: 20px; }
+.phase-summaries { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.phase-summaries[data-round]:not([data-round="all"]) { grid-template-columns: minmax(0, 1fr); }
+.phase-summary { border: 1px solid var(--round-edge); border-radius: 8px; background: var(--round-bg); }
+.phase-summary summary { padding: 10px 13px; color: var(--round-ink); cursor: pointer; }
+.phase-summary summary strong { margin-left: 5px; }
+.phase-body { padding: 0 13px 12px; display: grid; gap: 8px; font-size: 14px; }
+.phase-body h3 { color: var(--round-ink); font-size: 15px; margin-bottom: 3px; }
+.phase-body ul { padding-left: 20px; }
+.phase-body .phase-flow { padding: 7px 9px; border: 1px solid var(--round-edge); border-radius: 5px; background: #ffffffb0; }
+.phase-foot { margin-top: 10px; color: var(--muted); font-size: 14px; }
+.phase-foot p + p { margin-top: 4px; }
+.module .card-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 6px; padding-right: 25px; }
+.module .card-heading h4 { padding-right: 0; }
+.module[data-round], .graph-card[data-round] { background: var(--round-bg); border-color: var(--round-edge); }
+.module[data-round], .graph-card[data-round] { border-left: 3px solid var(--accent); }
+main[data-round="2"] [data-round="2"] { box-shadow: inset 0 0 0 1px var(--round-edge), 0 2px 5px #1e4e2c14; }
+.module.is-muted, .graph-card.is-muted { background: color-mix(in srgb, var(--round-bg, white) 38%, #f2f5f8); border-color: #dce3eb; }
+.module.is-muted[data-round], .graph-card.is-muted[data-round] { border-left-color: color-mix(in srgb, var(--accent) 46%, #dce3eb); }
+.is-muted .round-badge { background: color-mix(in srgb, var(--round-bg) 48%, #f2f5f8); border-color: color-mix(in srgb, var(--round-edge) 48%, #dce3eb); }
+.is-muted .dependency { background: #f5f7fa; border-color: #dce3eb; }
+.is-muted .card-heading h4, .is-muted .graph-node { color: #415365; }
+.round-scope { position: relative; z-index: 1; margin-top: 4px; padding: 6px 8px; border-radius: 5px; background: #ffffffb8; color: var(--ink); font-size: 14px; line-height: 1.55; }
+.round-scope p + p { margin-top: 5px; }
+.round-scope strong { color: var(--round-ink); display: block; font-weight: 700; }
+.graph-card { position: relative; z-index: 2; border: 1px solid var(--edge); border-left: 3px solid var(--accent); border-radius: 5px; background: var(--paper); min-width: 0; }
+.graph-card:has(.graph-node:hover), .graph-card:has(.graph-node[data-related]) { outline: 1px solid var(--accent); }
+.graph-card .graph-node { border: 0; border-radius: 4px; background: transparent; }
+.graph-card .graph-node:hover { box-shadow: none; }
+.graph-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 4px; min-width: 0; }
+.graph-card .round-scope { margin: 0 4px 4px; }
+.graph-board.has-notes { min-width: 1810px; }
+.graph-board.has-notes .graph-stages { column-gap: 42px; }
+@media (max-width: 770px) {
+  .phase-summaries { grid-template-columns: minmax(0, 1fr); }
+}
 </style>
 </head>
 <body>
@@ -200,6 +244,86 @@ footer { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 29px;
     </div>
   </section>
 
+  <div class="round-bar">
+    <div class="views" id="round-options" role="group" aria-label="开发轮次">
+      <button type="button" data-filter="all" aria-pressed="true">全部模块</button>
+      <button type="button" data-filter="1" aria-pressed="false">第一轮</button>
+      <button type="button" data-filter="2" aria-pressed="false">第二轮</button>
+    </div>
+    <label class="notes-control"><input type="checkbox" id="toggle-phase-notes" aria-controls="phase-notes">显示阶段笔记</label>
+    <p class="round-legend">
+      <span class="round-badge round-one">第一轮</span> 优先参与
+      <span class="round-badge round-two">第二轮</span> 优先新增
+      <span>无标签 · 暂未纳入两轮</span>
+    </p>
+  </div>
+
+  <section class="phase-notes" id="phase-notes" aria-labelledby="phase-heading" hidden>
+    <h2 id="phase-heading">阶段笔记</h2>
+    <div class="phase-summaries" data-round="all">
+      <details class="phase-summary round-one" data-phase="1" open>
+        <summary>第一轮 <strong>一个项目里的 PCA 结果交付闭环</strong></summary>
+        <div class="phase-body">
+          <div><h3>目的</h3><p>证明一份真实的本地结果，能够正确进入项目中的指定位置，被云端使用，并在重新打开后继续查看。</p></div>
+          <div><h3>固定范围</h3><ul>
+            <li>一个测试使用者、一个流程、一个实际项目。</li>
+            <li>一条目录路径「表达分析 → PCA」。</li>
+            <li>一份本地已经计算好的 PCA 坐标表。</li>
+            <li>一个绘图参数，例如 PC1/PC2 或 PC1/PC3。</li>
+            <li>两个结果位置，T1 坐标表和 G1 图片。</li>
+          </ul></div>
+          <div><h3>主线</h3><p class="phase-flow">读取参数、节点和流程定义 → 创建空项目 → 选择本地文件并指定目标 → 接收、校验、保存 → 调用绘图脚本 → 在项目节点显示表格与图片 → 下载文件</p></div>
+          <div><h3>理解这条主线</h3><ul>
+            <li>参数、节点和流程定义分别规定填写规则、节点内容和目录结构。</li>
+            <li>项目承载实际文件与结果。</li>
+            <li>本例 PCA 坐标已经在本地算好，云端只负责绘图。</li>
+            <li>参与第一轮的模块只交付本轮所需的能力。</li>
+          </ul></div>
+          <div><h3>范围提醒</h3><ul>
+            <li>直接复用已完成的编辑器。尚未完成的注册界面可以先用预置 JSON 提供一条可读取的定义。</li>
+            <li>通用编辑器和完整参数库可后续补齐。项目入口先用简单项目页面，完整项目中心后续建设。</li>
+            <li>测试 CSV 可以手工提供。</li>
+            <li>十节点素材生成器、完整任务中心、自动报告和整包下载暂不加入首轮。</li>
+            <li>图片编辑引擎已有能力，本轮先保证原表、绘图、显示、下载贯通。</li>
+          </ul></div>
+          <div><h3>第一轮完成判断</h3><ul>
+            <li>文件进入指定项目节点的 T1。</li>
+            <li>页面表格与上传内容一致。</li>
+            <li>G1 确实由该表和本次参数生成。</li>
+            <li>下载内容正确。</li>
+            <li>服务重启后仍可查看。</li>
+            <li>目标错误、格式错误或绘图失败时，能指出具体环节。</li>
+          </ul></div>
+        </div>
+      </details>
+      <details class="phase-summary round-two" data-phase="2" open>
+        <summary>第二轮 <strong>不同节点复用与结果追溯</strong></summary>
+        <div class="phase-body">
+          <div><h3>目的</h3><p>证明第一轮的结构可以容纳不同类型的节点，也可以处理重复操作和历史变化。</p></div>
+          <div><h3>主要场景</h3><p>在同一项目中增加一个定量表节点，分别上传不同节点的文件。更新其中一个结果项，再修改 PCA 参数生成新图，区分当前与历史结果。</p></div>
+          <div><h3>扩展主线</h3><p class="phase-flow">复用第一轮基础 → 加入定量表节点 → 单独更新某个结果 → 修改参数并再次绘图 → 保留和切换历史结果 → 接入图片编辑与样式保存</p></div>
+          <div><h3>范围提醒</h3><ul>
+            <li>先明确当前项目是否升级到新版流程，再增加节点。已有项目按明确的升级决定采用新版流程。</li>
+            <li>完整队列调度、项目级重分析和本地任务下发留待后续建设。</li>
+            <li>图片编辑引擎的第二轮工作是接入项目节点，完成勾选仍由使用者自己确认。</li>
+          </ul></div>
+          <div><h3>第二轮完成判断</h3><ul>
+            <li>两种不同节点复用同一套主要数据结构。</li>
+            <li>更新一个结果项，不影响其他结果。</li>
+            <li>新旧结果可以明确区分和切换。</li>
+            <li>每次绘图能找到对应输入、参数及输出。</li>
+            <li>图片样式保存后可以恢复。</li>
+            <li>第一轮链路继续正常运行。</li>
+          </ul></div>
+        </div>
+      </details>
+    </div>
+    <div class="phase-foot">
+      <p><strong>暂不纳入两轮</strong>　账号组织、复杂角色、销售审批、项目级重分析、本地任务下发、报告与 PDF 等。</p>
+      <p>如果准备让其他老师实际登录使用，应优先接入账号与项目访问权限。</p>
+    </div>
+  </section>
+
   <noscript><p>此模块地图需要启用 JavaScript 才能显示模块并保存完成标记。</p></noscript>
   <div id="module-regions">
   <section class="overview" aria-label="项目分区与主要关系">
@@ -225,7 +349,7 @@ footer { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 29px;
   <section class="graph-panel" id="dependency-map" aria-labelledby="graph-heading" hidden>
     <header class="graph-header">
       <h2 id="graph-heading">模块依赖顺序</h2>
-      <p>从左向右阅读。箭头从依赖项指向使用它的模块，同列模块可并行安排。悬停或聚焦可看说明。</p>
+      <p>从左向右阅读。箭头从依赖项指向使用它的模块，同列模块可并行安排。悬停或聚焦可看说明。<span id="graph-notes-hint" hidden> 展开笔记后可横向滚动查看各列。</span></p>
       <ul class="graph-key" aria-label="分区颜色">
         <li class="teal"><i class="area-symbol" aria-hidden="true"></i>公共运行能力</li>
         <li class="purple"><i class="area-symbol" aria-hidden="true"></i>配置与注册管理</li>
@@ -341,10 +465,42 @@ footer { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 29px;
   ]}
 ]
 </script>
+<script type="application/json" id="round-data">
+{
+  "structured-storage": [1, "保存定义、项目、文件归属和本次绘图记录；服务重启后可以重新读取。"],
+  "parameter-registry": [1, "读取一个绘图参数的定义，生成填写控件，取得并校验实际值。"],
+  "file-format": [1, "只约定这一种 PCA 坐标表需要的列和数值类型。"],
+  "entry-registry": [1, "登记一个可运行的 PCA 绘图脚本，明确其输入和输出。"],
+  "node-registry": [1, "登记一个 PCA 节点：T1 接收坐标表，G1 使用 T1 绘图，并引用上述参数。", "增加一个主要展示定量表的节点，复用已有项目、文件和结果结构。"],
+  "workflow-registry": [1, "登记一个一级目录和一个 PCA 节点，保存顺序及引用版本。", "把定量表节点加入原流程，并明确已有项目怎样采用更新后的结构。"],
+  "project-data": [1, "保存一个实际项目、项目节点位置、模板引用和结果归属。"],
+  "project-provision": [1, "从这份流程创建空项目，产生稳定的文件投递目标。"],
+  "file-intake": [1, "真实接收文件，核对目标、格式和完整性；同次投送重试不重复登记。", "只更新一个结果项时，保留其他已收到的结果。"],
+  "file-storage": [1, "保存原表和生成图片，可以下载实际文件。"],
+  "plot-execution": [1, "读取已接收的坐标表及本次参数，实际生成图片，记录输入输出关系。"],
+  "table-reading": [1, "首轮只实现表格读取与浏览，不做高级筛选。"],
+  "node-results": [1, "在固定目录位置显示等待、已接收、绘图成功或失败，并展示真实表图。", "展示 PCA 与定量表两个不同节点，准确区分各自文件、状态及历史。"],
+  "result-versions": [2, "新上传、新绘图产生新记录，旧文件保留，并明确当前展示哪份结果。"],
+  "result-history": [2, "切换新旧结果，能够查看它们对应的输入文件和参数。"],
+  "task-execution": [2, "每次绘图建立独立任务，记录输入、参数、脚本及输出。"],
+  "task-status": [2, "区分等待、执行中、成功、失败，显示错误，并支持重新发起。"],
+  "study-design": [2, "先支持一份简单分组方案，项目对象参数能够读取它；不展开复杂配对和批量编辑。"],
+  "image-engine": [2, "将已有编辑能力接入项目节点，实际修改该结果的图片样式。"],
+  "style-versions": [2, "保存修改后的样式，重新打开可以恢复，并与对应结果关联。"]
+}
+</script>
+
 <script>
 "use strict";
 
 const regions = JSON.parse(document.getElementById("module-data").textContent);
+const roundPlan = JSON.parse(document.getElementById("round-data").textContent);
+const notesControl = document.getElementById("toggle-phase-notes");
+const roundOptions = document.getElementById("round-options");
+const query = new URLSearchParams(location.search);
+const requestedRound = query.get("round");
+let activeRound = ["1", "2"].includes(requestedRound) ? requestedRound : "all";
+notesControl.checked = query.get("notes") === "1";
 const modules = new Map();
 for (const region of regions) {
   for (const group of region.groups) {
@@ -457,6 +613,65 @@ function markButton(className, id, name) {
   return toggle;
 }
 
+function applyRound(card, heading, id) {
+  const plan = roundPlan[id];
+  if (!plan) return;
+  const [round, scope, enhancement] = plan;
+  const first = round === 1;
+  const tone = first ? "round-one" : "round-two";
+  const label = first ? "第一轮" : "第二轮";
+  card.dataset.round = String(round);
+  card.classList.add(tone);
+  heading.append(element("span", "round-badge", label));
+
+  const notes = element("div", "round-scope");
+  notes.hidden = true;
+  const range = element("p");
+  range.append(element("strong", "", label + "做到"), scope);
+  notes.append(range);
+  if (enhancement) {
+    const next = element("p");
+    next.append(element("strong", "round-two", "第二轮增强"), enhancement);
+    notes.append(next);
+  }
+  card.append(notes);
+}
+
+function updatePlanningView(updateUrl = false) {
+  const showNotes = notesControl.checked;
+  const phaseSection = document.getElementById("phase-notes");
+  phaseSection.hidden = !showNotes;
+  phaseSection.closest("main").dataset.round = activeRound;
+  document.getElementById("graph-notes-hint").hidden = !showNotes;
+  phaseSection.querySelector(".phase-summaries").dataset.round = activeRound;
+  for (const details of phaseSection.querySelectorAll("[data-phase]")) {
+    details.hidden = activeRound !== "all" && details.dataset.phase !== activeRound;
+  }
+  for (const option of roundOptions.querySelectorAll("button")) {
+    option.setAttribute("aria-pressed", String(option.dataset.filter === activeRound));
+  }
+
+  const graphCards = [...graphNodes.values()].map(node => node.parentElement);
+  for (const card of [...[...cards.values()].map(({ article }) => article), ...graphCards]) {
+    const round = card.dataset.round;
+    const muted = activeRound === "1" ? round !== "1" : activeRound === "2" && !round;
+    card.classList.toggle("is-muted", muted);
+    const scope = card.querySelector(".round-scope");
+    if (scope) scope.hidden = !showNotes || muted;
+  }
+  graphBoard.classList.toggle("has-notes", showNotes);
+  requestEdges();
+
+  if (updateUrl) {
+    const url = new URL(location.href);
+    if (activeRound === "all") url.searchParams.delete("round");
+    else url.searchParams.set("round", activeRound);
+    if (showNotes) url.searchParams.set("notes", "1");
+    else url.searchParams.delete("notes");
+    history.replaceState(history.state, "", url);
+  }
+}
+
 function makeCard([id, name, description, dependencies, dependencyNote]) {
   const article = element("article", "module");
   article.id = "module-" + id;
@@ -478,7 +693,10 @@ function makeCard([id, name, description, dependencies, dependencyNote]) {
   if (dependencyNote) links.append(element("span", "dependency-note", dependencyNote));
 
   cards.set(id, { article, toggle });
-  article.append(title, element("p", "", description), links, toggle);
+  const heading = element("div", "card-heading");
+  heading.append(title);
+  article.append(heading, element("p", "", description), links, toggle);
+  applyRound(article, heading, id);
   return article;
 }
 
@@ -601,8 +819,13 @@ function makeGraph() {
       group.append(element("h4", "", region.name));
       for (const id of members) {
         const info = modules.get(id);
-        const node = markButton("graph-node " + region.tone, id, info.name);
-        node.prepend(element("span", "", info.name));
+        const card = element("article", "graph-card");
+        const node = markButton("graph-node", id, info.name);
+        const heading = element("span", "graph-label");
+        heading.append(element("span", "", info.name));
+        node.prepend(heading);
+        card.append(node);
+        applyRound(card, heading, id);
         node.setAttribute("aria-description", info.description);
         node.addEventListener("pointerenter", () => focusModule(id));
         node.addEventListener("pointerleave", () => {
@@ -616,7 +839,7 @@ function makeGraph() {
           if (event.key === "Escape") focusModule(null);
         });
         graphNodes.set(id, node);
-        group.append(node);
+        group.append(card);
       }
       groups.append(group);
     }
@@ -637,6 +860,20 @@ function roundedPath(ctx, points) {
     ctx.quadraticCurveTo(x, y, x + Math.sign(nx - x) * radius, y + Math.sign(ny - y) * radius);
   }
   ctx.lineTo(...points.at(-1));
+}
+
+function roundEmphasis(from, to) {
+  if (activeRound === "all") return 0;
+  const left = roundPlan[from];
+  const right = roundPlan[to];
+  if (activeRound === "1") {
+    const source = left?.[0] === 1;
+    const target = right?.[0] === 1;
+    return Number(source) + Number(target);
+  }
+  if (!left || !right) return left || right ? 1 : 0;
+  const secondRoundWork = left[0] === 2 || right[0] === 2 || left[2] || right[2];
+  return secondRoundWork ? 2 : 1;
 }
 
 function drawEdges() {
@@ -695,10 +932,12 @@ function drawEdges() {
     const x1 = source.right + 1;
     const x2 = target.left - 2;
     const finish = x2 - (highlight ? 7 : 5);
-    const color = highlight ? "#264565" : "#526d89";
+    const emphasis = route.emphasis;
+    const color = highlight ? "#264565" : emphasis === 2 ? (activeRound === "1" ? "#97641b" : "#347657") : "#526d89";
     ctx.strokeStyle = ctx.fillStyle = color;
-    ctx.globalAlpha = highlight ? .96 : activeId ? .12 : skip ? .33 : .55;
-    ctx.lineWidth = highlight ? 1.9 : 1;
+    ctx.globalAlpha = highlight ? .96 : activeId ? .12 : emphasis === 2 ? (skip ? .64 : .85) :
+      emphasis === 1 ? (skip ? .24 : .43) : activeRound === "all" ? (skip ? .33 : .55) : .10;
+    ctx.lineWidth = highlight ? 1.9 : emphasis === 2 ? 1.5 : 1;
     ctx.beginPath();
     if (skip) {
       const startLane = x1 + 7 + Math.abs(rail % 14);
@@ -720,10 +959,15 @@ function drawEdges() {
   }
 
   for (const route of routes) {
-    if (route.from !== activeId && route.to !== activeId) drawRoute(route, false);
+    route.emphasis = roundEmphasis(route.from, route.to);
   }
-  for (const route of routes) {
-    if (route.from === activeId || route.to === activeId) drawRoute(route, true);
+  const sorted = [...routes].sort((a, b) => a.emphasis - b.emphasis);
+  const selected = route => route.from === activeId || route.to === activeId;
+  for (const route of sorted) {
+    if (!selected(route)) drawRoute(route, false);
+  }
+  for (const route of sorted) {
+    if (selected(route)) drawRoute(route, true);
   }
 }
 
@@ -742,6 +986,14 @@ function showView(dependencies, updateUrl = false) {
   }
 }
 
+roundOptions.addEventListener("click", event => {
+  const option = event.target.closest("button[data-filter]");
+  if (!option) return;
+  activeRound = option.dataset.filter;
+  updatePlanningView(true);
+});
+notesControl.addEventListener("change", () => updatePlanningView(true));
+
 try {
   makeGraph();
   new ResizeObserver(requestEdges).observe(graphBoard);
@@ -754,11 +1006,12 @@ try {
       if (!dependencyMap.hidden && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) showView(false, true);
     });
   }
-  showView(new URL(location.href).searchParams.get("view") === "dependencies");
+  showView(query.get("view") === "dependencies");
 } catch {
   dependencyViewButton.disabled = true;
   setNotice("依赖顺序暂时无法生成，请核对模块依赖。", true);
 }
+updatePlanningView();
 
 exportButton.addEventListener("click", () => {
   try {
