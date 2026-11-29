@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="SkyAO 斯凯奥项目的功能分区、模块依赖和人工完成标记。">
+<title>SkyAO 斯凯奥｜项目模块地图</title>
+<style>
+:root {
+  color-scheme: light;
+  --background: #f1f4f7;
+  --paper: #fff;
+  --ink: #18293d;
+  --muted: #4d5d70;
+  --line: #d8e1eb;
+  --success: #207347;
+  --success-line: #3d9762;
+  --font: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 92px; }
+body { margin: 0; background: var(--background); color: var(--ink); font: 16px/1.65 var(--font); }
+h1, h2, h3, h4, p, ul { margin: 0; }
+h1, h2, h3, h4 { line-height: 1.35; }
+a { color: inherit; }
+button, input { font: inherit; }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid #2159a4; outline-offset: 3px; }
+.shell { width: min(100% - 88px, 1400px); margin-inline: auto; }
+.blue { --accent: #20579d; --wash: #edf5ff; --edge: #bbd3ef; }
+.orange { --accent: #8a491d; --wash: #fff4e8; --edge: #edcfb1; }
+.purple { --accent: #624397; --wash: #f4effd; --edge: #d9caee; }
+.teal { --accent: #196c64; --wash: #eaf7f3; --edge: #b9dfd6; }
+.site-header { position: sticky; top: 0; z-index: 2; background: #f9fbfd; border-bottom: 1px solid var(--line); }
+.header-inner { min-height: 63px; display: flex; align-items: center; justify-content: space-between; gap: 15px 24px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; white-space: nowrap; font-weight: 760; font-size: 15px; }
+.brand-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; color: white; background: #214472; }
+.brand-icon::before { content: ""; width: 5px; height: 5px; transform: translate(-4px,-4px); border-radius: 1px; background: white; box-shadow: 8px 0 #bad4f8, 0 8px #bad4f8, 8px 8px white; }
+.site-header nav { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 23px; }
+.site-header nav a { font-size: 14px; text-decoration: none; font-weight: 640; color: var(--accent); }
+.site-header a:hover { text-decoration: underline; text-underline-offset: 4px; }
+main { padding-block: 38px 40px; }
+h1 { font-size: clamp(31px, 3.1vw, 47px); letter-spacing: -.045em; font-weight: 780; }
+.hero p { margin-top: 9px; color: var(--muted); }
+.overview { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 25px; padding: 20px; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 4px 16px #1d35520b; }
+.overview h2 { font-size: 18px; margin-bottom: 11px; }
+.area-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.area-link { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--wash); border: 1px solid var(--edge); border-radius: 8px; color: var(--accent); text-decoration: none; font-weight: 720; }
+.area-link:hover, .area-link:focus-visible { border-color: var(--accent); }
+.area-symbol { display: grid; place-items: center; width: 16px; height: 16px; flex: 0 0 16px; border: 1px solid var(--accent); border-radius: 4px; }
+.area-symbol::after { content: ""; width: 6px; height: 6px; border-radius: 1px; background: var(--accent); }
+.relations { padding-left: 22px; border-left: 1px solid var(--line); }
+.relation { display: grid; grid-template-columns: minmax(0,1.1fr) minmax(80px,.7fr) minmax(0,1fr); align-items: center; gap: 8px; font-size: 14px; }
+.relation + .relation { margin-top: 6px; }
+.endpoint { padding: 4px 8px; background: var(--wash, #f1f4f7); border: 1px solid var(--edge, var(--line)); border-radius: 5px; color: var(--accent, var(--muted)); font-weight: 660; }
+.connector { display: grid; text-align: center; color: var(--muted); padding-bottom: 4px; }
+.connector i { width: calc(100% - 3px); border-top: 1px solid #65778c; position: relative; }
+.connector i::after { content: ""; position: absolute; inset: -4px 0 auto auto; width: 6px; height: 6px; border-right: 1px solid #65778c; border-top: 1px solid #65778c; transform: rotate(45deg); }
+.overview-note { grid-column: 1 / -1; margin-top: -10px; color: var(--muted); font-size: 14px; }
+.mark-bar { margin-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px 15px; flex-wrap: wrap; }
+.legend { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.legend i { display: grid; place-items: center; width: 17px; height: 17px; background: white; border: 1px solid #8192a6; border-radius: 4px; font-style: normal; }
+.legend i.checked { color: white; background: var(--success); border-color: var(--success); font-weight: 750; }
+.actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.secondary, .primary { display: inline-flex; align-items: center; justify-content: center; padding: 5px 10px; min-height: 34px; border: 1px solid #c0ccda; border-radius: 6px; color: var(--ink); background: var(--paper); font-size: 14px; font-weight: 660; }
+.secondary:hover { border-color: #52677f; background: #f4f7fa; }
+.primary { background: #22577e; color: white; border-color: #22577e; }
+.primary:hover { background: #1b496c; }
+.notice { flex-basis: 100%; color: var(--muted); font-size: 14px; }
+.notice:empty { display: none; }
+.notice[data-error="true"] { color: #982d24; }
+.restore { flex-basis: 100%; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.restore p { font-size: 14px; margin-bottom: 7px; }
+.region { margin-top: 36px; border: 1px solid var(--edge); border-radius: 14px; background: var(--paper); box-shadow: 0 4px 16px #1d355208; }
+.region-header { padding: 17px 20px; border-bottom: 1px solid var(--edge); border-radius: 13px 13px 0 0; background: var(--wash); color: var(--accent); display: flex; align-items: center; gap: 15px; flex-wrap: wrap; }
+.region-header h2 { display: inline-flex; align-items: center; gap: 9px; font-size: 25px; letter-spacing: -.022em; }
+.region-header p { color: var(--muted); }
+.groups { padding: 0 20px 20px; }
+.group { padding-top: 19px; }
+.group + .group { border-top: 1px solid var(--line); margin-top: 19px; }
+.group h3 { color: var(--accent); font-size: 18px; margin-bottom: 10px; }
+.cards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 11px; align-items: start; }
+.module { position: relative; display: flex; flex-direction: column; gap: 7px; min-height: 150px; border: 1px solid var(--edge); border-bottom: 2px solid #d9e2ec; border-radius: 10px; background: var(--paper); padding: 13px 14px; box-shadow: 0 2px 5px #22364e08; }
+.module[data-completed="true"] { border-bottom-color: var(--success-line); }
+.module:target { outline: 2px solid var(--accent); outline-offset: 2px; }
+.module h4 { padding-right: 30px; font-size: 17px; }
+.module > p { color: var(--muted); }
+.dependencies { display: flex; gap: 5px 6px; flex-wrap: wrap; align-items: center; margin-top: auto; font-size: 14px; }
+.dependency-label { color: var(--muted); font-weight: 660; }
+.dependency { color: var(--accent); background: var(--wash); border: 1px solid var(--edge); border-radius: 5px; padding: 0 6px; text-decoration: none; }
+a.dependency:hover { border-color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.dependency-note { color: var(--muted); }
+.toggle { position: absolute; display: grid; place-items: center; top: 8px; right: 9px; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 6px; background: transparent; }
+.toggle:hover { background: #eff4f8; }
+.toggle span { display: grid; place-items: center; width: 19px; height: 19px; font-size: 14px; line-height: 1; font-weight: 800; color: white; background: white; border: 1px solid #7a8da3; border-radius: 4px; }
+.toggle[aria-pressed="true"] span { color: white; background: var(--success); border-color: var(--success); }
+.confirm { background: #f7f9fc; border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; margin-top: 3px; font-size: 14px; }
+.confirm p { margin-bottom: 6px; }
+.confirm-error { color: #982d24; margin-top: 6px; }
+.future { margin-top: 15px; padding: 8px 11px; color: var(--muted); background: var(--wash); border-radius: 7px; font-size: 14px; }
+.future strong { color: var(--accent); margin-right: 7px; }
+footer { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 29px; color: var(--muted); font-size: 14px; }
+@media (max-width: 1100px) {
+  .shell { width: calc(100% - 44px); }
+  .cards { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 770px) {
+  html { scroll-padding-top: 18px; }
+  .site-header { position: static; }
+  .header-inner { align-items: flex-start; flex-direction: column; gap: 8px; padding-block: 10px; }
+  .site-header nav { gap: 5px 14px; }
+  main { padding-top: 21px; }
+  .overview { grid-template-columns: 1fr; gap: 14px; padding: 13px; }
+  .relations { padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--line); }
+  .overview-note { margin-top: 0; }
+}
+@media (max-width: 560px) {
+  .shell { width: calc(100% - 24px); }
+  .cards { grid-template-columns: 1fr; }
+  .module { min-height: 0; }
+  .groups { padding-inline: 11px; }
+  .region-header { padding: 12px; gap: 6px; }
+  .area-link { padding-inline: 7px; font-size: 14px; }
+  .relation { grid-template-columns: minmax(0,1.15fr) minmax(60px,.7fr) minmax(0,1fr); }
+  .endpoint { padding-inline: 5px; }
+}
+</style>
+</head>
+<body>
+<header class="site-header">
+  <div class="shell header-inner">
+    <a class="brand" href="./index.html"><i class="brand-icon" aria-hidden="true"></i>系统架构总览</a>
+    <nav aria-label="模块地图分区">
+      <a class="blue" href="#customer">客户前台</a>
+      <a class="orange" href="#operations">内部业务后台</a>
+      <a class="purple" href="#configuration">配置与注册管理</a>
+      <a class="teal" href="#runtime">公共运行能力</a>
+    </nav>
+  </div>
+</header>
+<main class="shell">
+  <header class="hero">
+    <h1>SkyAO 斯凯奥｜项目模块地图</h1>
+    <p>查看产品功能与建设任务，沿依赖定位共用能力，并记录人工确认的完成状态。</p>
+  </header>
+
+  <section class="overview" aria-label="项目分区与主要关系">
+    <div>
+      <h2>四大区域</h2>
+      <div class="area-grid">
+        <a class="area-link blue" href="#customer"><i class="area-symbol" aria-hidden="true"></i>客户前台</a>
+        <a class="area-link orange" href="#operations"><i class="area-symbol" aria-hidden="true"></i>内部业务后台</a>
+        <a class="area-link purple" href="#configuration"><i class="area-symbol" aria-hidden="true"></i>配置与注册管理</a>
+        <a class="area-link teal" href="#runtime"><i class="area-symbol" aria-hidden="true"></i>公共运行能力</a>
+      </div>
+    </div>
+    <div class="relations">
+      <h2>分区关系</h2>
+      <div class="relation"><span class="endpoint purple">配置与注册管理</span><span class="connector">提供定义<i aria-hidden="true"></i></span><span class="endpoint blue">客户前台</span></div>
+      <div class="relation"><span class="endpoint orange">内部业务后台</span><span class="connector">开通与服务<i aria-hidden="true"></i></span><span class="endpoint blue">客户前台</span></div>
+      <div class="relation"><span class="endpoint teal">公共运行能力</span><span class="connector">支撑<i aria-hidden="true"></i></span><span class="endpoint">其余三个区域</span></div>
+    </div>
+    <p class="overview-note">四大区域按职责划分，部署边界可另行确定。依赖标签用于定位支撑模块，勾选完成由使用者独立确认。</p>
+  </section>
+
+  <section class="mark-bar" aria-label="完成标记与备份">
+    <p class="legend"><i class="checked" aria-hidden="true">✓</i><i aria-hidden="true"></i>勾选表示人工确认完成；未勾选表示尚未标记。</p>
+    <div class="actions">
+      <button class="secondary" id="export-marks" type="button">导出标记</button>
+      <button class="secondary" id="select-backup" type="button">恢复标记</button>
+      <input id="backup-file" type="file" accept=".json,application/json" hidden>
+    </div>
+    <p class="notice" id="mark-notice" role="status"></p>
+    <div class="restore" id="restore-panel" hidden>
+      <p>将用此备份替换当前浏览器的完成标记。确认恢复？</p>
+      <div class="actions">
+        <button class="primary" id="restore-confirm" type="button">确认恢复</button>
+        <button class="secondary" id="restore-cancel" type="button">取消</button>
+      </div>
+    </div>
+  </section>
+
+  <noscript><p>此模块地图需要启用 JavaScript 才能显示模块并保存完成标记。</p></noscript>
+  <div id="module-regions"></div>
+  <footer>完成标记保存在当前浏览器，可通过导出和恢复在浏览器之间迁移。</footer>
+</main>
+
+<script type="application/json" id="module-data">
+[
+  {"id":"customer","name":"客户前台","tone":"blue","description":"老师使用工具、查看项目、提交任务并获取交付。","groups":[
+    {"name":"云工具","modules":[
+      ["tool-catalog","工具目录","老师浏览、搜索并选择需要的绘图或数据处理工具。",["tool-config"]],
+      ["tool-input","文件与参数输入","老师下载输入模板、上传数据，并填写该工具需要的参数。",["parameter-registry","file-intake"]],
+      ["tool-task-history","工具提交与历史","老师提交工具任务，并重新打开以前的任务及结果。",["task-execution","result-versions"]],
+      ["tool-results","工具结果展示","展示任务产生的表格和图片，提供相应操作入口。",["table-reading","plot-execution"]],
+      ["tool-image-edit","工具图片编辑","老师调整配色、字体、位置、画布尺寸，并保存样式。",["image-engine","style-versions"]],
+      ["tool-download","工具结果下载","老师下载图片、表格及关联文件。",["file-storage"]]
+    ]},
+    {"name":"云流程与项目","modules":[
+      ["workflow-catalog","流程目录与 Demo","老师了解不同云流程，并进入预先填充的示例项目。",["workflow-registry","demo-assets"]],
+      ["project-center","项目中心","老师查看自己有权限访问的项目及其基本情况。",["project-provision","project-access"]],
+      ["project-overview","项目概览","展示项目名称、类型、参考信息、软件信息和分析说明。",["project-data"]],
+      ["study-design","样本与研究设计","老师查看或调整样本名称、分组方案及有方向的比较方案。",["project-data","project-access"]],
+      ["analysis-sets","分析集合管理","老师将筛选出的基因、蛋白或代谢物保存为集合，供其他节点选用。",["table-reading","project-data"]],
+      ["node-results","节点结果浏览","老师按照两级目录查看节点中的表格、成品图和渲染图。",["node-registry","result-versions","file-storage"]],
+      ["result-history","历史结果选择","老师明确选择某次任务或某批结果，避免混淆新旧内容。",["result-versions","task-execution"]],
+      ["node-reanalysis","单节点重分析","老师修改一个节点的输入或参数，提交新的分析任务。",["parameter-registry","task-execution"]],
+      ["project-reanalysis","项目级重分析","老师调整研究设计后，提交一组项目分析任务，并保留与原项目的关系。",["project-data","task-execution","workflow-registry"]]
+    ]},
+    {"name":"任务中心","modules":[
+      ["my-tasks","我的任务列表","老师跨项目查看自己提交的工具、绘图和分析任务。",["task-execution","project-access"]],
+      ["task-detail","任务详情与结果","老师查看任务输入、参数、状态、失败说明和结果入口。",["task-status","result-versions"]]
+    ]},
+    {"name":"报告与交付","modules":[
+      ["report-view","报告查看","老师打开按项目结果生成的报告网页。",["report-generation"]],
+      ["report-inclusion","图表收录到报告","老师将选定结果及其图形版本放入报告章节。",["report-templates","result-versions","style-versions"]],
+      ["pdf-export","PDF 导出","老师将指定版本的报告导出为 PDF。",["report-generation"]],
+      ["project-download","项目整包下载","老师将项目所选交付文件整理成压缩包下载。",["file-bundling","delivery-release"]]
+    ]}
+  ]},
+  {"id":"operations","name":"内部业务后台","tone":"orange","description":"销售、客服、生信和运营维护客户服务与项目交付。","future":"送样物流、结算、发票。","groups":[
+    {"name":"客户与业务","modules":[
+      ["customer-records","客户档案","销售、客服维护老师、单位、课题组、联系人和服务记录。",["accounts"]],
+      ["opportunity","需求与商机记录","销售记录客户想解决的问题、所需检测及分析服务。",["customer-records"]],
+      ["order-contract","订单与合同关联","业务人员将业务订单、合同和实际交付项目对应起来。",["customer-records","project-provision"]]
+    ]},
+    {"name":"需求确认与项目交付","modules":[
+      ["analysis-request","分析需求单","内部人员收集样本、分组、比较目的和特殊分析要求，供生信人员确认。",["customer-records","project-data"]],
+      ["delivery-approval","需求与交付审批","有审批权限的内部人员根据业务需要确认需求、项目配置或交付内容。",["analysis-request","roles"]],
+      ["project-provision","项目开通","内部人员选择流程、指定客户并创建项目及文件投递目标。",["workflow-registry","project-data","project-access"]],
+      ["project-followup","项目进度与异常跟进","客服查看结果是否到齐、任务是否失败，以及哪些信息待补充。",["task-status","result-versions","notifications"]],
+      ["delivery-release","交付发布与授权","内部人员决定哪些报告和文件可以向哪些客户开放。",["project-access","result-versions"]],
+      ["content-maintenance","产品与内容维护","运营维护产品介绍、工具说明、教程和公告。",["roles"]]
+    ]}
+  ]},
+  {"id":"configuration","name":"配置与注册管理","tone":"purple","description":"生信和配置人员维护参数、节点、流程及其配套资源。","groups":[
+    {"name":"三级注册","modules":[
+      ["parameter-registry","参数注册管理","配置人员登记参数名称、代码、填写方式、选项来源、默认值和校验规则。",["structured-storage"]],
+      ["node-registry","节点注册管理","配置人员配置结果项、文件要求、绘图来源、重分析入口及参数引用。",["parameter-registry","entry-registry","file-format"]],
+      ["workflow-registry","流程注册管理","配置人员组合一级目录与二级节点，保存顺序、引用版本和流程说明。",["node-registry"]]
+    ]},
+    {"name":"配套资源配置","modules":[
+      ["tool-config","云工具配置","配置人员将工具名称、输入要求、参数和执行入口组合成可使用的工具。",["parameter-registry","entry-registry"]],
+      ["entry-registry","脚本与执行入口库","生信公司登记云端绘图脚本、分析脚本或本地任务入口，注明输入、输出和版本。",["file-format","structured-storage"]],
+      ["file-format","文件格式约定","配置人员定义表格必需列、数据类型和多文件关系，供上传和执行时校验。",["structured-storage"]],
+      ["report-templates","报告模板管理","配置人员配置报告章节、说明文字、结果引用位置和导出样式。",["node-registry","structured-storage"]],
+      ["demo-assets","Demo 素材管理","配置人员保存示例项目使用的文件和版本，供 Demo 初始化。",["workflow-registry","file-storage"]]
+    ]}
+  ]},
+  {"id":"runtime","name":"公共运行能力","tone":"teal","description":"各区域共用身份、文件、图形、任务和报告能力。","groups":[
+    {"name":"身份与权限","modules":[
+      ["accounts","账号与组织","平台管理登录账号及其所属课题组、单位或内部组织。",["structured-storage"]],
+      ["roles","角色管理","管理员区分老师、销售、客服、生信、运营和管理员的职责权限。",["accounts"]],
+      ["project-access","项目访问权限","平台控制谁可以查看项目、提交任务、修改设置及下载交付文件。",["accounts","roles"]]
+    ]},
+    {"name":"项目、结果与文件","modules":[
+      ["project-data","项目数据管理","平台保存实际项目的样本、分组、比较方案、集合及模板引用。",["structured-storage"]],
+      ["file-intake","文件接收与校验","平台接收本地文件和 Manifest，检查目标、格式、大小、摘要及重复投送。",["file-format","project-access"]],
+      ["result-versions","结果版本管理","平台将结果绑定到项目节点和结果项，保存历史及当前展示选择。",["project-data","structured-storage"]],
+      ["file-storage","文件存储与下载","平台保存实际表格、图片和交付文件，并提供受控读取与下载。",["project-access"]],
+      ["file-bundling","文件打包","平台根据项目交付清单生成压缩包，并提供下载。",["file-storage","result-versions"]],
+      ["table-reading","表格读取与筛选","平台解析结果表，支持浏览、排序、筛选和集合提取。",["file-format","file-storage"]]
+    ]},
+    {"name":"脚本与图形","modules":[
+      ["plot-execution","云端绘图执行","平台根据上传的数据及登记的脚本生成图片，并登记输出。",["entry-registry","file-storage","task-execution"]],
+      ["image-engine","图片编辑引擎","绘图编辑入口通过该引擎修改图片的配色、字体、位置和画布尺寸等属性。",[],"内部依赖留待引擎设计展开"],
+      ["style-versions","图形样式保存","平台保存绘图或编辑设置，使使用者重新打开时能够恢复指定样式版本。",["image-engine","result-versions"]]
+    ]},
+    {"name":"任务与本地通信","modules":[
+      ["task-execution","任务登记与执行","平台保存一次操作的输入、参数和执行入口，组织云端执行或下发本地。",["entry-registry","structured-storage"]],
+      ["local-bridge","本地通信适配","平台将云端任务传给本地服务器，并接收任务关联信息、状态和结果。",["task-execution","file-intake"]],
+      ["task-status","任务状态管理","平台记录待处理、执行中、成功和失败，为相关人员提供状态与错误说明。",["task-execution"]],
+      ["task-scheduling","任务排队与调度","平台在需要异步处理时管理等待执行的任务与资源使用。",["task-execution"]]
+    ]},
+    {"name":"报告与平台保障","modules":[
+      ["report-generation","报告生成与导出","平台根据模板和指定结果版本生成报告网页及 PDF。",["report-templates","result-versions","file-storage"]],
+      ["notifications","消息通知","平台向相关人员提示任务完成、执行失败或交付已发布。",["task-status","delivery-release"]],
+      ["audit-log","操作记录","平台记录谁修改配置、提交任务、发布报告或调整授权。",["accounts","structured-storage"]],
+      ["structured-storage","配置与业务数据存储","平台保存参数、节点、流程、项目、任务及文件归属等结构化记录。",[],"技术选型留待实现设计展开"],
+      ["operations-backup","运行维护与备份","运维人员管理必要日志、数据备份、恢复和服务异常。",["structured-storage","file-storage"]]
+    ]}
+  ]}
+]
+</script>
+<script>
+"use strict";
+
+const regions = JSON.parse(document.getElementById("module-data").textContent);
+const modules = new Map();
+for (const region of regions) {
+  for (const group of region.groups) {
+    for (const [id, name] of group.modules) {
+      modules.set(id, { name, tone: region.tone });
+    }
+  }
+}
+
+const storageKey = "skyao.module-map.completion";
+const backupFormat = "skyao-module-completion";
+const defaults = { "parameter-registry": true, "image-engine": true };
+const cards = new Map();
+const notice = document.getElementById("mark-notice");
+const exportButton = document.getElementById("export-marks");
+const restoreButton = document.getElementById("select-backup");
+const backupFile = document.getElementById("backup-file");
+const restorePanel = document.getElementById("restore-panel");
+const restoreConfirm = document.getElementById("restore-confirm");
+let marks = {};
+let openCard = null;
+let pendingBackup = null;
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function button(className, text) {
+  const node = element("button", className, text);
+  node.type = "button";
+  return node;
+}
+
+function setNotice(text, error = false) {
+  notice.textContent = text;
+  notice.dataset.error = String(error);
+}
+
+function parseBackup(text) {
+  const data = JSON.parse(text);
+  const valid = data?.format === backupFormat && data.version === 1 &&
+    data.marks && typeof data.marks === "object" && !Array.isArray(data.marks) &&
+    Object.entries(data.marks).every(([id, value]) => /^[a-z][a-z0-9-]*$/.test(id) && typeof value === "boolean");
+  if (!valid) throw new Error("Invalid completion backup");
+  return data.marks;
+}
+
+function readMarks() {
+  const saved = localStorage.getItem(storageKey);
+  return saved === null ? {} : parseBackup(saved);
+}
+
+function serializeMarks(values) {
+  return JSON.stringify({ format: backupFormat, version: 1, marks: values }, null, 2);
+}
+
+function completed(id, values = marks) {
+  if (Object.hasOwn(values, id)) return values[id];
+  return defaults[id] === true;
+}
+
+function paintMarks() {
+  for (const [id, card] of cards) {
+    const done = completed(id);
+    card.article.dataset.completed = String(done);
+    card.toggle.setAttribute("aria-pressed", String(done));
+    card.check.textContent = done ? "✓" : "";
+  }
+}
+
+function saveMarks(values) {
+  localStorage.setItem(storageKey, serializeMarks(values));
+  marks = values;
+  paintMarks();
+}
+
+function reloadMarks() {
+  try {
+    marks = readMarks();
+    paintMarks();
+  } catch {
+    setNotice("无法读取浏览器中的完成标记。可用标记备份恢复。", true);
+  }
+}
+
+function closeConfirmation(returnFocus = false) {
+  if (!openCard) return;
+  const card = openCard;
+  openCard = null;
+  card.confirmation.hidden = true;
+  card.error.hidden = true;
+  card.toggle.setAttribute("aria-expanded", "false");
+  if (returnFocus) card.toggle.focus();
+}
+
+function makeCard([id, name, description, dependencies, dependencyNote]) {
+  const article = element("article", "module");
+  article.id = "module-" + id;
+  article.tabIndex = -1;
+  const title = element("h4", "", name);
+  title.id = article.id + "-title";
+  article.setAttribute("aria-labelledby", title.id);
+
+  const toggle = button("toggle");
+  toggle.setAttribute("aria-label", name + " · 完成标记");
+  toggle.setAttribute("aria-expanded", "false");
+  const check = element("span");
+  check.setAttribute("aria-hidden", "true");
+  toggle.append(check);
+
+  const links = element("div", "dependencies");
+  links.append(element("span", "dependency-label", "依赖"));
+  for (const dependencyId of dependencies) {
+    const target = modules.get(dependencyId);
+    const link = element("a", "dependency " + target.tone, target.name);
+    link.href = "#module-" + dependencyId;
+    links.append(link);
+  }
+  if (dependencyNote) links.append(element("span", "dependency-note", dependencyNote));
+
+  const confirmation = element("div", "confirm");
+  confirmation.id = article.id + "-confirmation";
+  confirmation.hidden = true;
+  toggle.setAttribute("aria-controls", confirmation.id);
+  const question = element("p");
+  const controls = element("div", "actions");
+  const accept = button("primary");
+  const cancel = button("secondary", "取消");
+  const error = element("p", "confirm-error");
+  error.setAttribute("role", "alert");
+  error.hidden = true;
+  controls.append(accept, cancel);
+  confirmation.append(question, controls, error);
+
+  const card = { article, toggle, check, confirmation, error };
+  cards.set(id, card);
+  let next = false;
+
+  toggle.addEventListener("click", () => {
+    if (openCard === card) {
+      closeConfirmation(true);
+      return;
+    }
+    closeConfirmation();
+    reloadMarks();
+    next = !completed(id);
+    question.textContent = next ? `确认将“${name}”标记为完成？` : `确认取消“${name}”的完成标记？`;
+    accept.textContent = next ? "确认完成" : "确认取消标记";
+    openCard = card;
+    confirmation.hidden = false;
+    toggle.setAttribute("aria-expanded", "true");
+    accept.focus();
+  });
+
+  accept.addEventListener("click", () => {
+    try {
+      saveMarks({ ...readMarks(), [id]: next });
+      closeConfirmation(true);
+      setNotice("");
+    } catch {
+      error.textContent = "保存失败。请检查浏览器存储设置，或通过备份恢复。";
+      error.hidden = false;
+    }
+  });
+
+  cancel.addEventListener("click", () => closeConfirmation(true));
+  confirmation.addEventListener("keydown", event => {
+    if (event.key === "Escape") closeConfirmation(true);
+  });
+
+  article.append(title, element("p", "", description), links, toggle, confirmation);
+  return article;
+}
+
+const map = document.getElementById("module-regions");
+for (const region of regions) {
+  const section = element("section", "region " + region.tone);
+  section.id = region.id;
+  const header = element("header", "region-header");
+  const heading = element("h2");
+  heading.id = region.id + "-title";
+  section.setAttribute("aria-labelledby", heading.id);
+  const icon = element("i", "area-symbol");
+  icon.setAttribute("aria-hidden", "true");
+  heading.append(icon, region.name);
+  header.append(heading, element("p", "", region.description));
+
+  const groups = element("div", "groups");
+  for (const group of region.groups) {
+    const wrapper = element("div", "group");
+    const list = element("div", "cards");
+    list.append(...group.modules.map(makeCard));
+    wrapper.append(element("h3", "", group.name), list);
+    groups.append(wrapper);
+  }
+  if (region.future) {
+    const future = element("p", "future");
+    future.append(element("strong", "", "后续范围待确认"), region.future);
+    groups.append(future);
+  }
+  section.append(header, groups);
+  map.append(section);
+}
+
+exportButton.addEventListener("click", () => {
+  try {
+    const snapshot = readMarks();
+    for (const id of modules.keys()) snapshot[id] = completed(id, snapshot);
+    const blob = new Blob([serializeMarks(snapshot)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = element("a");
+    link.href = url;
+    link.download = "skyao-module-completion.json";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setNotice("已导出完成标记。");
+  } catch {
+    setNotice("无法导出标记。请检查浏览器是否允许本地存储。", true);
+  }
+});
+
+function closeRestore(returnFocus = false) {
+  pendingBackup = null;
+  restorePanel.hidden = true;
+  if (returnFocus) restoreButton.focus();
+}
+
+restoreButton.addEventListener("click", () => {
+  closeRestore();
+  backupFile.click();
+});
+backupFile.addEventListener("change", async () => {
+  const [file] = backupFile.files;
+  backupFile.value = "";
+  if (!file) return;
+  try {
+    pendingBackup = parseBackup(await file.text());
+    setNotice("");
+    restorePanel.hidden = false;
+    restoreConfirm.focus();
+  } catch {
+    closeRestore(true);
+    setNotice("无法恢复。请选择从此页面导出的 JSON 标记备份。", true);
+  }
+});
+restoreConfirm.addEventListener("click", () => {
+  if (!pendingBackup) return;
+  try {
+    saveMarks(pendingBackup);
+    closeConfirmation();
+    closeRestore(true);
+    setNotice("已恢复完成标记。");
+  } catch {
+    setNotice("恢复失败。请检查浏览器是否允许本地存储。", true);
+  }
+});
+document.getElementById("restore-cancel").addEventListener("click", () => closeRestore(true));
+restorePanel.addEventListener("keydown", event => {
+  if (event.key === "Escape") closeRestore(true);
+});
+
+window.addEventListener("storage", event => {
+  if (event.key === storageKey || event.key === null) reloadMarks();
+});
+paintMarks();
+reloadMarks();
+</script>
+</body>
+</html>
