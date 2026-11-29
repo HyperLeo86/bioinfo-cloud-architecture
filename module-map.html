@@ -110,7 +110,7 @@ main:has(#dependency-map:not([hidden])) { padding-top: 24px; }
 .graph-key i { flex-basis: 11px; width: 11px; height: 11px; }
 .graph-key i::after { width: 4px; height: 4px; }
 .graph-viewport { overflow-x: auto; overscroll-behavior-inline: contain; border-radius: 0 0 12px 12px; }
-.graph-board { --rail-top: 38px; --rail-bottom: 35px; position: relative; isolation: isolate; min-width: 1242px; }
+.graph-board { --rail-top: 38px; --rail-bottom: 35px; position: relative; isolation: isolate; min-width: max(1242px, calc(var(--stages, 7) * 174px)); }
 .edge-canvas { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 .graph-stages { position: relative; display: grid; grid-template-columns: repeat(var(--stages), minmax(0,1fr)); gap: 36px; padding: 12px 12px var(--rail-bottom); }
 .stage { min-width: 0; }
@@ -195,11 +195,20 @@ main[data-round="2"] [data-round="2"] { box-shadow: inset 0 0 0 1px var(--round-
 .graph-card .graph-node:hover { box-shadow: none; }
 .graph-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 4px; min-width: 0; }
 .graph-card .round-scope { margin: 0 4px 4px; }
-.graph-board.has-notes { min-width: 1810px; }
+.graph-board.has-notes { min-width: max(1810px, calc(var(--stages, 7) * 250px)); }
 .graph-board.has-notes .graph-stages { column-gap: 42px; }
 @media (max-width: 770px) {
   .phase-summaries { grid-template-columns: minmax(0, 1fr); }
 }
+/* Contract markers sit above the edge canvas, with separate hit targets. */
+.contract-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.contract-marker { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; pointer-events: auto; }
+.contract-glyph { width: 16px; height: 16px; display: inline-grid; place-items: center; border: 2px solid #bb2335; border-radius: 50%; background: var(--paper); }
+.contract-glyph::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #bb2335; }
+.contract-marker:hover .contract-glyph, .contract-marker:focus-visible .contract-glyph { box-shadow: 0 0 0 3px #bb23352b; }
+.graph-key .contract-key { color: #951b2c; }
+.graph-header .contract-guide { flex-basis: 100%; }
+.tooltip-endpoints { margin-block: 3px; font-size: 13px; color: #951b2c; }
 </style>
 </head>
 <body>
@@ -349,21 +358,24 @@ main[data-round="2"] [data-round="2"] { box-shadow: inset 0 0 0 1px var(--round-
   <section class="graph-panel" id="dependency-map" aria-labelledby="graph-heading" hidden>
     <header class="graph-header">
       <h2 id="graph-heading">模块依赖顺序</h2>
-      <p>从左向右阅读。箭头从依赖项指向使用它的模块，同列模块可并行安排。悬停或聚焦可看说明。<span id="graph-notes-hint" hidden> 展开笔记后可横向滚动查看各列。</span></p>
-      <ul class="graph-key" aria-label="分区颜色">
+      <p>从左向右阅读。箭头从依赖项指向使用它的模块，同列模块可并行安排。可横向滚动查看各列。</p>
+      <p class="contract-guide">红色靶标标出首轮需提前约定的交接点。悬停或聚焦可查看模块说明或契约用途。</p>
+      <ul class="graph-key" aria-label="分区颜色与契约标记">
         <li class="teal"><i class="area-symbol" aria-hidden="true"></i>公共运行能力</li>
         <li class="purple"><i class="area-symbol" aria-hidden="true"></i>配置与注册管理</li>
         <li class="orange"><i class="area-symbol" aria-hidden="true"></i>内部业务后台</li>
         <li class="blue"><i class="area-symbol" aria-hidden="true"></i>客户前台</li>
+        <li class="contract-key"><span class="contract-glyph" aria-hidden="true"></span>首轮待设计契约</li>
       </ul>
     </header>
     <div class="graph-viewport" tabindex="0" aria-label="依赖顺序图，可横向滚动">
       <div class="graph-board">
         <canvas class="edge-canvas" aria-hidden="true"></canvas>
         <div class="graph-stages"></div>
+        <div class="contract-layer" role="group" aria-label="首轮待设计契约"></div>
       </div>
     </div>
-    <div class="graph-tooltip" aria-hidden="true" hidden><strong></strong><p></p></div>
+    <div class="graph-tooltip" aria-hidden="true" hidden><strong></strong><p class="tooltip-endpoints" hidden></p><p class="tooltip-summary"></p></div>
   </section>
   <footer>完成标记保存在当前浏览器，可通过导出和恢复在浏览器之间迁移。</footer>
 </main>
@@ -490,11 +502,43 @@ main[data-round="2"] [data-round="2"] { box-shadow: inset 0 0 0 1px var(--round-
 }
 </script>
 
+<script type="application/json" id="contract-data">
+[
+  {"from":"structured-storage","to":"parameter-registry","title":"参数定义读写契约","summary":"约定绘图参数定义如何保存和重新读取，让同一个参数的选项与校验规则可复用。"},
+  {"from":"structured-storage","to":"file-format","title":"文件规则读取契约","summary":"约定 PCA 坐标表的格式规则如何登记和读取，校验时能找到对应规则。"},
+  {"from":"file-format","to":"entry-registry","title":"脚本输入格式绑定契约","summary":"将 PCA 脚本登记项关联到它接受的坐标表格式，供执行前核对。"},
+  {"from":"structured-storage","to":"entry-registry","title":"执行入口登记契约","summary":"约定如何保存和查找一个可运行的 PCA 脚本及其输入输出说明。"},
+  {"from":"parameter-registry","to":"node-registry","title":"节点参数引用契约","summary":"约定 PCA 节点如何引用绘图参数定义，保证页面填写与执行校验使用同一规则。"},
+  {"from":"entry-registry","to":"node-registry","title":"节点绘图入口绑定契约","summary":"让 G1 的绘图配置指向已登记的 PCA 脚本，并能定位其输入与输出。"},
+  {"from":"file-format","to":"node-registry","title":"结果项与文件格式绑定契约","summary":"明确 PCA 节点的 T1 采用哪种坐标表格式，为后续投递和浏览提供约定。"},
+  {"from":"node-registry","to":"workflow-registry","title":"流程引用节点契约","summary":"明确「表达分析 → PCA」如何引用特定的节点定义，保证项目创建时结构可追溯。"},
+  {"from":"structured-storage","to":"project-data","title":"项目与结果归属持久化契约","summary":"约定项目、节点位置、文件归属和绘图记录怎样关联保存，以便重启后恢复。"},
+  {"from":"workflow-registry","to":"project-provision","title":"流程实例化契约","summary":"约定开通时读取哪版流程，并怎样用其目录和结果项定义创建空项目。"},
+  {"from":"project-data","to":"project-provision","title":"项目开通登记契约","summary":"约定空项目及其 PCA 节点如何落库，让开通后能够返回稳定的文件投递目标。"},
+  {"from":"file-format","to":"file-intake","title":"PCA 表投递校验契约","summary":"约定接收时用什么规则核对坐标表，并在格式不符时标明失败环节。"},
+  {"from":"entry-registry","to":"plot-execution","title":"PCA 脚本调用契约","summary":"约定绘图服务如何找到脚本、传入坐标表和本次参数，以及怎样识别输出与失败。"},
+  {"from":"file-storage","to":"plot-execution","title":"绘图产物存取契约","summary":"约定绘图服务如何读取 T1 原表、保存 G1 图片，并返回可关联的文件引用。"},
+  {"from":"file-format","to":"table-reading","title":"坐标表解析规则契约","summary":"约定表格读取如何按 PCA 坐标表规则解析列与数值，保持页面结果与原文件一致。"},
+  {"from":"file-storage","to":"table-reading","title":"表格原文件读取契约","summary":"约定依据文件引用取得原始坐标表，并如何识别文件缺失或读取失败。"},
+  {"from":"node-registry","to":"node-results","title":"节点结果项展示契约","summary":"约定页面如何读取 T1、G1 及绘图参数的定义，把表格、图片和操作放到正确位置。"},
+  {"from":"file-storage","to":"node-results","title":"节点文件查看与下载契约","summary":"让页面从结果项定位真实表格或图片，并提供与该结果对应的下载入口。"},
+  {"from":"project-provision","to":"file-intake","addDependency":true,"title":"PCA 文件投递目标契约","summary":"约定开通端给出的项目、节点和结果项标识如何供接收端识别，使本地文件投到指定 T1。"},
+  {"from":"file-storage","to":"file-intake","addDependency":true,"title":"接收文件落盘与回执契约","summary":"约定保存原表、取得文件引用和登记接收结果的交接，确保重复投送可安全重试。"},
+  {"from":"file-intake","to":"plot-execution","addDependency":true,"title":"已接收坐标表交接契约","summary":"把已校验且保存成功的 T1 文件引用交给绘图服务，明确什么输入可以开始生成 G1。"},
+  {"from":"file-intake","to":"node-results","addDependency":true,"title":"文件接收状态展示契约","summary":"让项目节点根据接收结果区分等待、已接收和接收失败，并指出目标或格式问题。"},
+  {"from":"table-reading","to":"node-results","addDependency":true,"title":"表格展示数据契约","summary":"约定页面从表格读取模块取得可展示的列、行和读取错误，呈现 T1 坐标表。"},
+  {"from":"plot-execution","to":"node-results","addDependency":true,"title":"绘图结果与状态契约","summary":"约定页面如何取得绘图成功或失败状态，以及可追溯到本次输入和参数的 G1 图片。"}
+]
+</script>
+
 <script>
 "use strict";
 
 const regions = JSON.parse(document.getElementById("module-data").textContent);
 const roundPlan = JSON.parse(document.getElementById("round-data").textContent);
+const contracts = JSON.parse(document.getElementById("contract-data").textContent);
+const contractKey = (from, to) => from + ":" + to;
+const contractsByEdge = new Map(contracts.map(contract => [contractKey(contract.from, contract.to), contract]));
 const notesControl = document.getElementById("toggle-phase-notes");
 const roundOptions = document.getElementById("round-options");
 const query = new URLSearchParams(location.search);
@@ -508,6 +552,11 @@ for (const region of regions) {
       modules.set(id, { name, description, dependencies, region });
     }
   }
+}
+
+for (const { from, to, addDependency } of contracts) {
+  const dependencies = modules.get(to).dependencies;
+  if (addDependency && !dependencies.includes(from)) dependencies.push(from);
 }
 
 const storageKey = "skyao.module-map.completion";
@@ -642,7 +691,6 @@ function updatePlanningView(updateUrl = false) {
   const phaseSection = document.getElementById("phase-notes");
   phaseSection.hidden = !showNotes;
   phaseSection.closest("main").dataset.round = activeRound;
-  document.getElementById("graph-notes-hint").hidden = !showNotes;
   phaseSection.querySelector(".phase-summaries").dataset.round = activeRound;
   for (const details of phaseSection.querySelectorAll("[data-phase]")) {
     details.hidden = activeRound !== "all" && details.dataset.phase !== activeRound;
@@ -733,12 +781,14 @@ for (const region of regions) {
 const dependencyMap = document.getElementById("dependency-map");
 const graphBoard = dependencyMap.querySelector(".graph-board");
 const graphStages = dependencyMap.querySelector(".graph-stages");
+const contractLayer = dependencyMap.querySelector(".contract-layer");
+const contractMarkers = new Map();
 const edgeCanvas = dependencyMap.querySelector("canvas");
 const tooltip = dependencyMap.querySelector(".graph-tooltip");
 const regionViewButton = document.getElementById("view-regions");
 const dependencyViewButton = document.getElementById("view-dependencies");
 const stagesById = new Map();
-const stageNames = ["无前置依赖", "基础定义", "数据与入口", "项目与执行", "能力组合", "集成与交付", "应用入口"];
+const stageNames = ["无前置依赖", "基础定义", "数据与入口", "项目与执行", "能力组合", "集成准备", "应用与接收", "绘图与交付", "结果展示"];
 const orderedRegions = [...regions].reverse();
 
 function dependencyStage(id, visiting = new Set()) {
@@ -753,6 +803,8 @@ function dependencyStage(id, visiting = new Set()) {
 
 const edgeList = [];
 let activeId = null;
+let activeContract = null;
+let activeAnchor = null;
 let frame = 0;
 
 function requestEdges() {
@@ -763,27 +815,61 @@ function requestEdges() {
   });
 }
 
-function focusModule(id) {
-  activeId = id;
-  const info = id && modules.get(id);
+function updateGraphFocus(anchor, info, neighbors, endpoints = "") {
   tooltip.hidden = !info;
   if (info) {
-    tooltip.querySelector("strong").textContent = info.name;
-    tooltip.querySelector("p").textContent = info.description;
-    positionTooltip();
+    tooltip.querySelector("strong").textContent = info.title;
+    tooltip.querySelector(".tooltip-summary").textContent = info.summary;
+    const context = tooltip.querySelector(".tooltip-endpoints");
+    context.textContent = endpoints;
+    context.hidden = !endpoints;
   }
+  for (const [key, node] of graphNodes) node.toggleAttribute("data-related", neighbors.has(key));
+  activeAnchor = anchor;
+  positionTooltip();
+  requestEdges();
+}
+
+function focusModule(id) {
+  activeId = id;
+  activeContract = null;
+  const module = modules.get(id);
   const neighbors = new Set();
   for (const { from, to } of edgeList) {
     if (from === id) neighbors.add(to);
     if (to === id) neighbors.add(from);
   }
-  for (const [key, node] of graphNodes) node.toggleAttribute("data-related", neighbors.has(key));
-  requestEdges();
+  updateGraphFocus(graphNodes.get(id), module && { title: module.name, summary: module.description }, neighbors);
+}
+
+function focusContract(key) {
+  const contract = contractsByEdge.get(key);
+  activeId = null;
+  activeContract = key;
+  const { from, to } = contract;
+  updateGraphFocus(contractMarkers.get(key), contract, new Set([from, to]),
+    modules.get(from).name + " → " + modules.get(to).name);
+}
+
+function bindGraphFocus(control, show, isFocused) {
+  control.addEventListener("pointerenter", event => {
+    if (event.pointerType !== "touch") show();
+  });
+  control.addEventListener("pointerleave", () => {
+    if (isFocused() && !control.matches(":focus-visible")) focusModule(null);
+  });
+  control.addEventListener("focus", show);
+  control.addEventListener("blur", () => {
+    if (isFocused() && !control.matches(":hover")) focusModule(null);
+  });
+  control.addEventListener("keydown", event => {
+    if (event.key === "Escape") focusModule(null);
+  });
 }
 
 function positionTooltip() {
-  if (tooltip.hidden || !activeId) return;
-  const anchor = graphNodes.get(activeId).getBoundingClientRect();
+  if (tooltip.hidden || !activeAnchor) return;
+  const anchor = activeAnchor.getBoundingClientRect();
   const viewport = graphBoard.parentElement.getBoundingClientRect();
   const onScreen = anchor.bottom > 65 && anchor.top < innerHeight &&
     anchor.right > viewport.left && anchor.left < viewport.right;
@@ -801,10 +887,12 @@ function makeGraph() {
     const level = dependencyStage(id);
     (stages[level] ??= []).push(id);
     for (const from of info.dependencies) {
-      edgeList.push({ from, to: id, skip: level - dependencyStage(from) > 1 });
+      const key = contractKey(from, id);
+      const contract = contractsByEdge.has(key) ? key : null;
+      edgeList.push({ from, to: id, skip: level - dependencyStage(from) > 1, contract });
     }
   }
-  graphStages.style.setProperty("--stages", stages.length);
+  graphBoard.style.setProperty("--stages", stages.length);
   stages.forEach((ids, index) => {
     const section = element("section", "stage");
     const header = element("h3", "stage-header");
@@ -827,17 +915,7 @@ function makeGraph() {
         card.append(node);
         applyRound(card, heading, id);
         node.setAttribute("aria-description", info.description);
-        node.addEventListener("pointerenter", () => focusModule(id));
-        node.addEventListener("pointerleave", () => {
-          if (activeId === id && !node.matches(":focus-visible")) focusModule(null);
-        });
-        node.addEventListener("focus", () => focusModule(id));
-        node.addEventListener("blur", () => {
-          if (activeId === id && !node.matches(":hover")) focusModule(null);
-        });
-        node.addEventListener("keydown", event => {
-          if (event.key === "Escape") focusModule(null);
-        });
+        bindGraphFocus(node, () => focusModule(id), () => activeId === id);
         graphNodes.set(id, node);
         group.append(card);
       }
@@ -847,6 +925,21 @@ function makeGraph() {
     section.append(header, groups);
     graphStages.append(section);
   });
+
+  for (const [key, contract] of contractsByEdge) {
+    const marker = button("contract-marker");
+    marker.dataset.contract = key;
+    marker.setAttribute("aria-label", contract.title);
+    marker.setAttribute("aria-description", contract.summary);
+    const glyph = element("span", "contract-glyph");
+    glyph.setAttribute("aria-hidden", "true");
+    marker.append(glyph);
+    const show = () => focusContract(key);
+    bindGraphFocus(marker, show, () => activeContract === key);
+    marker.addEventListener("click", show);
+    contractMarkers.set(key, marker);
+    contractLayer.append(marker);
+  }
 }
 
 function roundedPath(ctx, points) {
@@ -874,6 +967,87 @@ function roundEmphasis(from, to) {
   if (!left || !right) return left || right ? 1 : 0;
   const secondRoundWork = left[0] === 2 || right[0] === 2 || left[2] || right[2];
   return secondRoundWork ? 2 : 1;
+}
+
+function measureRoute(route) {
+  const { source, target, y1, y2, rail, skip } = route;
+  const x1 = source.right + 1;
+  const x2 = target.left - 2;
+  const finish = x2 - 6;
+  const mid = (x1 + finish) / 2;
+  let points;
+  if (skip) {
+    const startLane = x1 + 7 + Math.abs(rail % 14);
+    const endLane = finish - 7 - Math.abs(rail % 14);
+    points = [[x1, y1], [startLane, y1], [startLane, rail], [endLane, rail], [endLane, y2], [finish, y2]];
+  }
+  return { x1, x2, finish, mid, points };
+}
+
+function markerPoints(route) {
+  const { x1, mid, finish, points } = route.geometry;
+  const { y1, y2 } = route;
+  if (!points) {
+    // Evaluate the same cubic used for the painted edge.
+    return Array.from({ length: 33 }, (_, i) => {
+      const t = (i + 2) / 36;
+      const u = 1 - t;
+      return {
+        x: u ** 3 * x1 + 3 * u * t * mid + t ** 3 * finish,
+        y: y1 + (y2 - y1) * t * t * (3 - 2 * t),
+        preference: Math.abs(t - .5),
+      };
+    });
+  }
+
+  const segments = points.slice(1).map(([x, y], index) => {
+    const [px, py] = points[index];
+    return { x, y, px, py, length: Math.hypot(x - px, y - py) };
+  });
+  const total = segments.reduce((sum, segment) => sum + segment.length, 0);
+  let traveled = 0;
+  const candidates = [];
+  for (const { x, y, px, py, length } of segments) {
+    // Keep centers on straight portions, past the rounded corners.
+    const usable = length - 16;
+    if (usable >= 0) {
+      const steps = Math.max(1, Math.ceil(usable / 8));
+      for (let i = 0; i <= steps; i++) {
+        const distance = 8 + usable * i / steps;
+        const t = distance / length;
+        candidates.push({ x: px + (x - px) * t, y: py + (y - py) * t,
+          preference: Math.abs((traveled + distance) / total - .5) });
+      }
+    }
+    traveled += length;
+  }
+  return candidates;
+}
+
+function positionContractMarkers(routes, board) {
+  const obstacles = [...graphStages.querySelectorAll(".graph-card, .stage-header")].map(node => {
+    const rect = node.getBoundingClientRect();
+    return { left: rect.left - board.left, right: rect.right - board.left,
+      top: rect.top - board.top, bottom: rect.bottom - board.top };
+  });
+  const clearOfCards = ({ x, y }) => obstacles.every(rect =>
+    x < rect.left - 9 || x > rect.right + 9 || y < rect.top - 9 || y > rect.bottom + 9);
+  const placement = routes.filter(route => route.contract).map(route => {
+    const candidates = markerPoints(route).sort((a, b) => a.preference - b.preference);
+    const clear = candidates.filter(clearOfCards);
+    return { marker: contractMarkers.get(route.contract), candidates: clear.length ? clear : candidates };
+  }).sort((a, b) => a.candidates.length - b.candidates.length);
+
+  const placed = [];
+  for (const { marker, candidates } of placement) {
+    const separation = ({ x, y }) => Math.min(Infinity,
+      ...placed.map(point => Math.hypot(x - point.x, y - point.y)));
+    const choice = candidates.find(point => separation(point) >= 24) ??
+      candidates.reduce((best, point) => separation(point) > separation(best) ? point : best);
+    marker.style.left = choice.x + "px";
+    marker.style.top = choice.y + "px";
+    placed.push(choice);
+  }
 }
 
 function drawEdges() {
@@ -928,23 +1102,18 @@ function drawEdges() {
   bottomRoutes.forEach((route, i) => { route.rail = board.height - 31 + i * 24 / Math.max(1, bottomRoutes.length - 1); });
 
   function drawRoute(route, highlight) {
-    const { source, target, y1, y2, rail, skip } = route;
-    const x1 = source.right + 1;
-    const x2 = target.left - 2;
-    const finish = x2 - (highlight ? 7 : 5);
-    const emphasis = route.emphasis;
-    const color = highlight ? "#264565" : emphasis === 2 ? (activeRound === "1" ? "#97641b" : "#347657") : "#526d89";
+    const { y1, y2, skip, emphasis } = route;
+    const { x1, x2, finish, mid, points } = route.geometry;
+    const color = highlight ? (activeContract ? "#a72333" : "#264565") :
+      emphasis === 2 ? (activeRound === "1" ? "#97641b" : "#347657") : "#526d89";
     ctx.strokeStyle = ctx.fillStyle = color;
-    ctx.globalAlpha = highlight ? .96 : activeId ? .12 : emphasis === 2 ? (skip ? .64 : .85) :
+    ctx.globalAlpha = highlight ? .96 : activeAnchor ? .12 : emphasis === 2 ? (skip ? .64 : .85) :
       emphasis === 1 ? (skip ? .24 : .43) : activeRound === "all" ? (skip ? .33 : .55) : .10;
     ctx.lineWidth = highlight ? 1.9 : emphasis === 2 ? 1.5 : 1;
     ctx.beginPath();
-    if (skip) {
-      const startLane = x1 + 7 + Math.abs(rail % 14);
-      const endLane = finish - 7 - Math.abs(rail % 14);
-      roundedPath(ctx, [[x1, y1], [startLane, y1], [startLane, rail], [endLane, rail], [endLane, y2], [finish, y2]]);
+    if (points) {
+      roundedPath(ctx, points);
     } else {
-      const mid = (x1 + finish) / 2;
       ctx.moveTo(x1, y1);
       ctx.bezierCurveTo(mid, y1, mid, y2, finish, y2);
     }
@@ -960,9 +1129,12 @@ function drawEdges() {
 
   for (const route of routes) {
     route.emphasis = roundEmphasis(route.from, route.to);
+    route.geometry = measureRoute(route);
   }
+  positionContractMarkers(routes, board);
+  positionTooltip();
   const sorted = [...routes].sort((a, b) => a.emphasis - b.emphasis);
-  const selected = route => route.from === activeId || route.to === activeId;
+  const selected = route => activeContract ? route.contract === activeContract : route.from === activeId || route.to === activeId;
   for (const route of sorted) {
     if (!selected(route)) drawRoute(route, false);
   }
